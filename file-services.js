@@ -16,6 +16,15 @@ function safePath(root, raw) {
   if (full !== root && !full.startsWith(root + path.sep)) throw Object.assign(new Error("Ruta fuera del almacenamiento"), { status: 403 });
   return { full, rel };
 }
+async function rejectSymlinkPath(root, full) {
+  const rel = path.relative(root, full);
+  let current = root;
+  for (const part of rel.split(path.sep).filter(Boolean)) {
+    current = path.join(current, part);
+    try { if ((await fsp.lstat(current)).isSymbolicLink()) throw Object.assign(new Error("No se permiten enlaces simbólicos en el almacenamiento"), {status:403}); }
+    catch (e) { if (e.code === "ENOENT") break; throw e; }
+  }
+}
 function authorized(req) {
   const user = process.env.NAS_FILE_USER || "";
   const pass = process.env.NAS_FILE_PASSWORD || "";
@@ -51,12 +60,13 @@ async function handleFileRequest(req, res, getRoot) {
       "Acceso de archivos no configurado", {"WWW-Authenticate":'Basic realm="NAS Files"'});
     return true;
   }
-  const root = path.resolve(await getRoot());
+  const root = await fsp.realpath(path.resolve(await getRoot())).catch(async()=>{const p=path.resolve(await getRoot());await fsp.mkdir(p,{recursive:true});return fsp.realpath(p);});
   await fsp.mkdir(root, {recursive:true});
   const raw = url.pathname.replace(/^\/(?:files|dav)\/?/, "");
   let target;
   try { target = safePath(root, raw); } catch (e) { send(res,e.status||400,e.message); return true; }
   try {
+    await rejectSymlinkPath(root,target.full);
     if (req.method === "OPTIONS") {
       send(res, 204, "", {Allow:"GET, HEAD, PUT, DELETE, MKCOL, PROPFIND, OPTIONS, MOVE, COPY",DAV:"1", "MS-Author-Via":"DAV"}); return true;
     }
@@ -66,6 +76,7 @@ async function handleFileRequest(req, res, getRoot) {
       const entries = [xmlEntry(target.rel, st, st.isDirectory())];
       if (st.isDirectory() && depth > 0) {
         for (const ent of await fsp.readdir(target.full, {withFileTypes:true})) {
+          if (ent.isSymbolicLink()) continue;
           const childRel = path.posix.join(target.rel, ent.name);
           const childStat = await fsp.stat(path.join(target.full, ent.name));
           entries.push(xmlEntry(childRel, childStat, childStat.isDirectory()));
@@ -93,6 +104,7 @@ async function handleFileRequest(req, res, getRoot) {
       if (destUrl.origin !== "http://localhost" && destUrl.host !== req.headers.host) { send(res,403,"Destino externo no permitido"); return true; }
       const destRaw = destUrl.pathname.replace(/^\/(?:files|dav)\/?/,"");
       const dest = safePath(root,destRaw);
+      await rejectSymlinkPath(root,dest.full);
       await fsp.mkdir(path.dirname(dest.full),{recursive:true});
       if (req.method === "MOVE") await fsp.rename(target.full,dest.full);
       else {
@@ -104,7 +116,7 @@ async function handleFileRequest(req, res, getRoot) {
     }
     const st = await fsp.stat(target.full);
     if (st.isDirectory()) {
-      const names = await fsp.readdir(target.full,{withFileTypes:true});
+      const names = (await fsp.readdir(target.full,{withFileTypes:true})).filter(e=>!e.isSymbolicLink());
       const body = "<!doctype html><meta charset=utf-8><title>NAS Files</title><h1>NAS Files</h1><ul>" + names.map(e=>"<li><a href=\""+href(path.posix.join(target.rel,e.name),e.isDirectory())+"\">"+escapeXml(e.name)+(e.isDirectory()?"/":"")+"</a></li>").join("") + "</ul>";
       send(res,200,req.method==="HEAD"?"":body,{"Content-Type":"text/html; charset=utf-8"}); return true;
     }
