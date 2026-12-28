@@ -18,7 +18,7 @@ test("NAS API smoke: health, list, stream, move, delete",async t=>{
  assert.equal(ready,true,"server should become healthy");
  const video=path.join(tmp,"videos","sample.mp4");fs.writeFileSync(video,Buffer.from("video-test-data"));
  let storage=await fetch(base+"/api/storage").then(r=>r.json());assert.equal(storage.options.some(x=>x.id==="cloud:google-drive"&&!x.mounted),true);
- let remote=await fetch(base+"/api/storage",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({target:"cloud:google-drive"})});assert.equal(remote.status,500);
+ let remote=await fetch(base+"/api/storage",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({target:"cloud:google-drive"})});assert.equal(remote.status,409);
  let r=await fetch(base+"/api/videos");let d=await r.json();assert.equal(d.items.length,1);
  r=await fetch(base+"/api/videos/sample.mp4/stream",{headers:{Range:"bytes=0-4"}});assert.equal(r.status,206);assert.equal(await r.text(),"video");
  r=await fetch(base+"/api/videos/move",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({source:"sample.mp4",destination:"archive/sample.mp4"})});assert.equal(r.status,200);
