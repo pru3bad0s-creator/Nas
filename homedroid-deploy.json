@@ -1,6 +1,6 @@
 {
   "name": "nas-video",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "runtime": "node",
   "node_version": "20",
   "build": "npm run build",
@@ -11,16 +11,37 @@
     "HOST": "0.0.0.0",
     "PORT": "3004",
     "NAS_DATA_DIR": "/var/lib/nas-video",
-    "NAS_SMB_SHARE_PATH": "/var/lib/nas-video/share"
+    "NAS_SMB_SHARE_PATH": "/var/lib/nas-video/share",
+    "HTTPS_PORT": "3443",
+    "SFTP_ENABLED": "false",
+    "SFTP_HOST": "0.0.0.0",
+    "SFTP_PORT": "2222"
   },
   "persistent_paths": [
     "/var/lib/nas-video"
   ],
   "network": {
     "scope": "lan",
-    "http_port": 3004,
-    "smb_port": 445,
-    "smb_host_service": "samba"
+    "ports": [
+      {
+        "name": "http",
+        "protocol": "tcp",
+        "port": 3004,
+        "required": true
+      },
+      {
+        "name": "https",
+        "protocol": "tcp",
+        "port": 3443,
+        "required": false
+      },
+      {
+        "name": "sftp",
+        "protocol": "tcp",
+        "port": 2222,
+        "required": false
+      }
+    ]
   },
   "storage": {
     "local": "/var/lib/nas-video/videos",
@@ -29,5 +50,28 @@
   },
   "secrets": [
     "NAS_ADMIN_TOKEN"
-  ]
+  ],
+  "services": {
+    "webdav": {
+      "path": "/dav/",
+      "shares_http_port": true,
+      "auth": "basic"
+    },
+    "https": {
+      "port": 3443,
+      "requires": [
+        "HTTPS_KEY_FILE",
+        "HTTPS_CERT_FILE"
+      ]
+    },
+    "sftp": {
+      "port": 2222,
+      "requires": [
+        "SFTP_ENABLED",
+        "NAS_SFTP_USER",
+        "NAS_SFTP_PASSWORD",
+        "SFTP_HOST_KEY"
+      ]
+    }
+  }
 }
