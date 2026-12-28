@@ -18,6 +18,7 @@ function attrs(st) {
   return {mode:st.mode,uid:process.getuid?.()||0,gid:process.getgid?.()||0,size:st.size,atime:Math.floor(st.atimeMs/1000),mtime:Math.floor(st.mtimeMs/1000)};
 }
 function status(stream,id,code=STATUS_CODE.OK,message="") { stream.status(id,code,message,"en"); }
+function safeEqual(a,b){const x=Buffer.from(String(a)),y=Buffer.from(String(b)),same=x.length===y.length;const target=same?y:Buffer.alloc(x.length);return crypto.timingSafeEqual(x,target)&&same;}
 async function startSftp(getRoot) {
   if (process.env.NAS_SFTP_ENABLED !== "true") return null;
   const user = process.env.NAS_SFTP_USER || "";
@@ -33,13 +34,12 @@ async function startSftp(getRoot) {
     const pair = crypto.generateKeyPairSync("ed25519",{privateKeyEncoding:{type:"pkcs8",format:"pem"},publicKeyEncoding:{type:"spki",format:"pem"}});
     await fsp.writeFile(keyFile,pair.privateKey,{mode:0o600,flag:"wx"});
   }
+  await fsp.chmod(keyFile,0o600);
   const key = await fsp.readFile(keyFile);
   const server = new Server({hostKeys:[key],identification:"NAS-Video-SFTP"}, client => {
     client.on("authentication", ctx => {
-      const u=Buffer.from(ctx.username||""), p=Buffer.from(ctx.password||"");
-      const eu=Buffer.from(user), ep=Buffer.from(password);
-      const okU=u.length===eu.length&&crypto.timingSafeEqual(u,eu);
-      const okP=p.length===ep.length&&crypto.timingSafeEqual(p,ep);
+      const okU=safeEqual(ctx.username||"",user);
+      const okP=safeEqual(ctx.password||"",password);
       if(ctx.method==="password"&&okU&&okP) ctx.accept(); else ctx.reject();
     });
     client.on("ready", () => {
@@ -55,11 +55,11 @@ async function startSftp(getRoot) {
             .on("OPEN",async(id,p,flags)=>{
               try{
                 const root=path.resolve(await getRoot()), full=safe(root,p);
-                await fsp.mkdir(path.dirname(full),{recursive:true});
                 const read=Boolean(flags&OPEN_MODE.READ),write=Boolean(flags&OPEN_MODE.WRITE),create=Boolean(flags&OPEN_MODE.CREAT),exclusive=Boolean(flags&OPEN_MODE.EXCL),truncate=Boolean(flags&OPEN_MODE.TRUNC);
                 if(!read&&!write)throw Error("Invalid open mode");
                 let mode=write?(read?"r+":"r+"):"r";
-                if(write&&truncate)mode=read?"w+":"w";
+                if(write&&append){if(!create)await fsp.access(full);mode=read?"a+":"a";}
+                else if(write&&truncate)mode=read?"w+":"w";
                 if(write&&create&&exclusive)mode=read?"wx+":"wx";
                 let fh;
                 try{fh=await fsp.open(full,mode,0o600);}
