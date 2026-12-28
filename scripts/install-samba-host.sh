@@ -10,17 +10,12 @@ id nasuser >/dev/null 2>&1 || useradd --system --no-create-home --gid nasvideo -
 usermod -aG nasvideo nasuser
 if [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != "root" ]; then usermod -aG nasvideo "$SUDO_USER"; fi
 install -d -o nasuser -g nasvideo -m 2770 /var/lib/nas-video/videos
-if [ ! -f /etc/samba/smb.conf.nas-video-backup ]; then cp /etc/samba/smb.conf /etc/samba/smb.conf.nas-video-backup; fi
-cat > /etc/samba/smb.conf <<'EOF'
-[global]
-   server role = standalone server
-   workgroup = WORKGROUP
-   security = user
-   map to guest = never
-   server min protocol = SMB2
-   server max protocol = SMB3
-   disable netbios = yes
-   smb ports = 445
+if grep -q '^\[Videos\]' /etc/samba/smb.conf; then
+  echo "Ya existe un recurso [Videos] en smb.conf. No se modifica para evitar sobrescribir tu configuración."
+  exit 1
+fi
+cat >> /etc/samba/smb.conf <<'EOF'
+
 [Videos]
    path = /var/lib/nas-video/videos
    browseable = yes
@@ -32,6 +27,10 @@ cat > /etc/samba/smb.conf <<'EOF'
    create mask = 0660
    directory mask = 2770
 EOF
+# Ajustes SMB2/SMB3 sin eliminar otras opciones del host.
+if ! grep -q '^   server min protocol' /etc/samba/smb.conf; then
+  sed -i '/^\[global\]/a\   server min protocol = SMB2\n   server max protocol = SMB3\n   map to guest = never' /etc/samba/smb.conf
+fi
 echo "Define una contraseña SMB para nasuser:"
 smbpasswd -a nasuser
 testparm -s
