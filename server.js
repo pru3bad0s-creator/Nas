@@ -10,7 +10,8 @@ try{const raw=JSON.parse(process.env.NAS_CLOUD_MOUNTS||"{}");if(raw&&typeof raw=
 const CLOUD_LABELS={"google-drive":"Google Drive","onedrive":"Microsoft OneDrive","dropbox":"Dropbox","s3":"Amazon S3 / S3 compatible","webdav":"WebDAV","pcloud":"pCloud"};
 const SETTINGS_FILE=path.join(DATA_DIR,"settings.json");
 const SMB_HELPER=process.env.NAS_SMB_HELPER||"/usr/local/lib/nas-video/nas-smb-user.js";
-const SMB_ADMIN_TOKEN=process.env.NAS_ADMIN_TOKEN||"";\nconst RCLONE_CONFIG_FILE=process.env.RCLONE_CONFIG_FILE||path.join(DATA_DIR,"rclone","rclone.conf");
+const SMB_ADMIN_TOKEN=process.env.NAS_ADMIN_TOKEN||"";
+const RCLONE_CONFIG_FILE=process.env.RCLONE_CONFIG_FILE||path.join(DATA_DIR,"rclone","rclone.conf");
 const SMB_SHARE_LINK=process.env.NAS_SMB_SHARE_PATH||path.join(DATA_DIR,"share");
 const VIDEO_EXT=new Set([".mp4",".m4v",".mov",".mkv",".avi",".webm",".ts",".3gp"]);
 const MIME={".mp4":"video/mp4",".m4v":"video/mp4",".mov":"video/quicktime",".mkv":"video/x-matroska",".avi":"video/x-msvideo",".webm":"video/webm",".ts":"video/mp2t",".3gp":"video/3gpp"};
