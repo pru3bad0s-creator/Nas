@@ -11,7 +11,6 @@
     "HOST": "0.0.0.0",
     "PORT": "3004",
     "NAS_DATA_DIR": "/var/lib/nas-video",
-    "NAS_SMB_SHARE_PATH": "/var/lib/nas-video/share",
     "HTTPS_PORT": "3443",
     "SFTP_ENABLED": "false",
     "SFTP_HOST": "0.0.0.0",
