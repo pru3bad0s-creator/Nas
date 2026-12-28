@@ -3,13 +3,15 @@ const fs = require("node:fs");
 const fsp = require("node:fs/promises");
 const path = require("node:path");
 const crypto = require("node:crypto");
-const {Server, sftp:{OPEN_MODE, STATUS_CODE, ATTR}} = require("ssh2");
+const {Server, sftp:{OPEN_MODE, STATUS_CODE}} = require("ssh2");
 
 function safe(root, value) {
   const raw = String(value || "").replace(/\\/g,"/");
   if (raw.includes("\0") || raw.split("/").some(x => x === "..")) throw Error("Invalid path");
   const full = path.resolve(root, "." + (raw.startsWith("/") ? raw : "/" + raw));
   if (full !== root && !full.startsWith(root + path.sep)) throw Error("Path outside storage");
+  let current=root;
+  for(const part of path.relative(root,full).split(path.sep).filter(Boolean)){current=path.join(current,part);try{if(fs.lstatSync(current).isSymbolicLink())throw Error("Symbolic links are not allowed");}catch(e){if(e.code==="ENOENT")break;throw e;}}
   return full;
 }
 function attrs(st) {
