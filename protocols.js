@@ -34,7 +34,7 @@ sftp.on("MKDIR",async(id,p)=>{try{await fsp.mkdir(safePath(root,p),{recursive:fa
 sftp.on("REMOVE",async(id,p)=>{try{await fsp.unlink(safePath(root,p));status(id);}catch{status(id,STATUS_CODE.FAILURE);}});
 sftp.on("RMDIR",async(id,p)=>{try{await fsp.rmdir(safePath(root,p));status(id);}catch{status(id,STATUS_CODE.FAILURE);}});
 sftp.on("RENAME",async(id,a,b)=>{try{await fsp.rename(safePath(root,a),safePath(root,b));status(id);}catch{status(id,STATUS_CODE.FAILURE);}});
-});});});
+});});});});
 server.on("error",e=>console.error("[SFTP]",e.message));server.listen(port,host,()=>console.log("[SFTP] listening "+host+":"+port));return{enabled:true,port,host,server};}
 function startHttps(handler){const port=Number(process.env.HTTPS_PORT||3443),host=process.env.HTTPS_HOST||"0.0.0.0",key=process.env.HTTPS_KEY_FILE,cert=process.env.HTTPS_CERT_FILE;if(!key&&!cert)return{enabled:false,reason:"HTTPS_KEY_FILE and HTTPS_CERT_FILE not configured",port};if(!key||!cert||!fs.existsSync(key)||!fs.existsSync(cert))return{enabled:false,reason:"TLS key/certificate unavailable",port};const server=https.createServer({key:fs.readFileSync(key),cert:fs.readFileSync(cert)},handler);server.on("error",e=>console.error("[HTTPS]",e.message));server.listen(port,host,()=>console.log("[HTTPS] listening "+host+":"+port));return{enabled:true,port,host,server};}
 module.exports={createProtocolHandler,startSftp,startHttps};
