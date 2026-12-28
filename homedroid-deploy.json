@@ -5,7 +5,10 @@
   "start": "sh scripts/start.sh",
   "port": 8787,
   "healthcheck": "/healthz",
-  "persistent_paths": ["data/videos", "data/settings.json"],
+  "environment": {
+    "NAS_DATA_DIR": "/var/lib/nas-video"
+  },
+  "persistent_paths": ["/var/lib/nas-video"],
   "network": {
     "scope": "lan",
     "http_port": 8787,
