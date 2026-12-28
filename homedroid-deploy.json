@@ -10,9 +10,12 @@
   "environment": {
     "HOST": "0.0.0.0",
     "PORT": "3004",
-    "NAS_DATA_DIR": "/var/lib/nas-video"
+    "NAS_DATA_DIR": "/var/lib/nas-video",
+    "NAS_SMB_SHARE_PATH": "/var/lib/nas-video/share"
   },
-  "persistent_paths": ["/var/lib/nas-video"],
+  "persistent_paths": [
+    "/var/lib/nas-video"
+  ],
   "network": {
     "scope": "lan",
     "http_port": 3004,
@@ -23,5 +26,8 @@
     "local": "/var/lib/nas-video/videos",
     "remote_mounts_from_environment": true,
     "cloud_mounts_variable": "NAS_CLOUD_MOUNTS"
-  }
+  },
+  "secrets": [
+    "NAS_ADMIN_TOKEN"
+  ]
 }
