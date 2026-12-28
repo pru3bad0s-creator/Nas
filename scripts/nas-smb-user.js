@@ -19,7 +19,7 @@ async function main(){
   if(!/^[a-zA-Z0-9._-]{1,32}$/.test(d.username||""))throw Error("invalid username");
   if(typeof d.password!=="string"||d.password.length<10||d.password.length>128||/[\r\n\0]/.test(d.password))throw Error("invalid password");
   const user=d.username;
-  try{execFileSync("/usr/bin/id",["-u",user],{stdio:"ignore"});}catch{execFileSync("/usr/sbin/useradd",["--no-create-home","--shell","/usr/sbin/nologin","--groups","nas-users",user],{stdio:"ignore"});}
+  try{execFileSync("/usr/bin/id",["-u",user],{stdio:"ignore"});}catch{execFileSync("/usr/sbin/useradd",["--no-create-home","--shell","/usr/sbin/nologin",user],{stdio:"ignore"});}execFileSync("/usr/sbin/usermod",["-aG","nas-users",user],{stdio:"ignore"});
   const input=d.password+"\n"+d.password+"\n";
   execFileSync("/usr/bin/smbpasswd",["-s","-a",user],{input,stdio:["pipe","ignore","pipe"]});
   execFileSync("/usr/bin/smbpasswd",["-e",user],{stdio:"ignore"});
