@@ -38,7 +38,7 @@ sudo mkdir -p /mnt/cloud/google-drive
 rclone mount gdrive: /mnt/cloud/google-drive --vfs-cache-mode writes --daemon
 ```
 
-El nombre `gdrive:` debe coincidir con el remoto creado durante `rclone config`. El host requiere rclone, FUSE, permisos de montaje y que el proceso NAS vea ese montaje (mismo namespace de montaje). En `.env` de Deployments definir:
+El nombre `gdrive:` debe coincidir con el remoto guardado desde el panel. El host requiere rclone, FUSE, permisos de montaje y que el proceso NAS vea ese montaje (mismo namespace de montaje). En `.env` de Deployments definir:
 
 ```env
 NAS_CLOUD_MOUNTS={"google-drive":"/mnt/cloud/google-drive","onedrive":"/mnt/cloud/onedrive","dropbox":"/mnt/cloud/dropbox","s3":"/mnt/cloud/s3","webdav":"/mnt/cloud/webdav"}
@@ -85,6 +85,6 @@ El panel Node.js no es un servidor SMB. Samba debe ejecutarse en el host y compa
 
 ## SMB integrado con Windows y cámaras
 
-El panel administra credenciales Samba mediante un helper privilegiado instalado en el host. Configura NAS_ADMIN_TOKEN como secreto en Deployments y ejecuta `sudo bash scripts/install-samba-host.sh USUARIO_RUNTIME_NODE` en un host Debian/Ubuntu, reemplazando el argumento por el usuario Linux real del proceso Node.js con systemd, apt y permisos de administrador. El helper queda instalado como root y sudo solo permite ejecutar ese helper específico. La contraseña se entrega a smbpasswd y no se persiste en la aplicación. El recurso HOMEDROID_NAS apunta a la ubicación activa mediante un enlace simbólico administrado por el servicio.
+El panel administra credenciales Samba y permite guardar `rclone.conf` mediante un helper privilegiado instalado en el host. El mismo campo `NAS_ADMIN_TOKEN` protege ambas operaciones. Configura NAS_ADMIN_TOKEN como secreto en Deployments y ejecuta `sudo bash scripts/install-samba-host.sh USUARIO_RUNTIME_NODE` en un host Debian/Ubuntu, reemplazando el argumento por el usuario Linux real del proceso Node.js con systemd, apt y permisos de administrador. El helper queda instalado como root y sudo solo permite ejecutar ese helper específico. La contraseña se entrega a smbpasswd y no se persiste en la aplicación. El recurso HOMEDROID_NAS apunta a la ubicación activa mediante un enlace simbólico administrado por el servicio.
 
 Si HomeDroid Deployments ejecuta la aplicación en un contenedor aislado sin acceso a systemd/sudo ni a la red del host, el SMB debe instalarse en el host de Deployments por separado; declarar TCP 445 en el manifiesto no crea el servidor SMB. No exponer el puerto 445 a Internet.
