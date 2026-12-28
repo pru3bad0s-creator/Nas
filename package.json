@@ -1,11 +1,11 @@
 {
   "name": "nas-video",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "private": true,
   "description": "NAS local para HomeDroid Deployments: panel, API y gestión de videos.",
   "scripts": {
-    "build": "python3 -m pip install -r backend/requirements.txt",
+    "build": "sh scripts/build.sh",
     "start": "sh scripts/start.sh",
-    "test": "python3 -m pytest"
+    "test": ".venv/bin/python -m pytest"
   }
 }
