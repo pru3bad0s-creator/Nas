@@ -54,7 +54,8 @@ Solo se listan como seleccionables los destinos cuyo directorio está realmente 
 |---|---|
 | `HOST` | Interfaz HTTP; default `0.0.0.0` |
 | `PORT` | Puerto HTTP; Deployments: `3004` |
-| `NAS_DATA_DIR` | Datos persistentes locales |\n| `NAS_ADMIN_TOKEN` | Secret largo aleatorio | Protege la carga de configuración rclone |
+| `NAS_DATA_DIR` | Datos persistentes locales |
+| `NAS_ADMIN_TOKEN` | Secret largo aleatorio | Protege la carga de configuración rclone |
 | `LOCAL_STORAGE_PATH` | Sobrescribe la carpeta local de videos |
 | `REMOTE_STORAGE_PATH` | Punto de montaje de volumen remoto SMB/NFS/USB |
 | `NAS_REPOSITORY_PATH` | Segundo volumen/carpeta montada |
