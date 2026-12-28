@@ -8,12 +8,16 @@ async function main(){
  const d=await readInput();
  if(d.action==="rclone-config"){
   if(typeof d.config!=="string"||d.config.length<20||d.config.length>900000||!/^\s*\[[^\]]+\]/m.test(d.config))throw Error("invalid rclone config");
-  const dir="/var/lib/nas-video/rclone";fs.mkdirSync(dir,{recursive:true,mode:0o700});
-  const file=path.join(dir,"rclone.conf"),tmp=file+".tmp";
-  fs.writeFileSync(tmp,d.config,{mode:0o600});fs.renameSync(tmp,file);fs.chmodSync(file,0o600);
-  const remotes=execFileSync("/usr/bin/rclone",["listremotes","--config",file],{encoding:"utf8",timeout:30000}).trim().split("\n").filter(Boolean);
-  if(!remotes.length)throw Error("No se encontraron remotos válidos en rclone.conf");
-  process.stdout.write(JSON.stringify({remotes,config_file:file}));return;
+  const file=path.resolve(typeof d.config_file==="string"&&d.config_file?d.config_file:"/var/lib/nas-video/rclone/rclone.conf");
+  const dir=path.dirname(file);fs.mkdirSync(dir,{recursive:true,mode:0o700});
+  const tmp=file+"."+process.pid+".tmp";
+  try {
+   fs.writeFileSync(tmp,d.config,{mode:0o600});fs.chmodSync(tmp,0o600);
+   const remotes=execFileSync("/usr/bin/rclone",["listremotes","--config",tmp],{encoding:"utf8",timeout:30000}).trim().split("\n").filter(Boolean);
+   if(!remotes.length)throw Error("No se encontraron remotos válidos en rclone.conf");
+   fs.renameSync(tmp,file);fs.chmodSync(file,0o600);
+   process.stdout.write(JSON.stringify({remotes,config_file:file}));return;
+  } finally {try{fs.unlinkSync(tmp)}catch{}}
  }
  if(d.action==="smb-user"||!d.action){
   if(!/^[a-zA-Z0-9._-]{1,32}$/.test(d.username||""))throw Error("invalid username");
