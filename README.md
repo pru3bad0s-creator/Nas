@@ -6,7 +6,8 @@ NAS de videos para HomeDroid Deployments, ejecutado en Node.js 20 o superior. No
 
 - **Local:** directorio persistente `NAS_DATA_DIR/videos`.
 - **USB:** unidades montadas en el host, detectadas desde `/proc/self/mountinfo` bajo `/media`, `/mnt`, `/run/media`, `/mnt/usb` o `/mnt/disks`. Se puede personalizar con `NAS_USB_MOUNT_ROOTS`.
-- **Otro volumen:** `NAS_REPOSITORY_PATH`, si el volumen está realmente montado en el entorno del servicio.
+- **Volumen remoto montado:** `REMOTE_STORAGE_PATH`, para un disco USB, NAS remoto por SMB/NFS o volumen de red previamente montado en el host. También puede exponerse una ruta adicional con `NAS_REPOSITORY_PATH`.
+- **Nube por API:** Google Drive, OneDrive, Dropbox y S3 no están conectados en esta versión. Requieren sus respectivos adaptadores API, OAuth/credenciales, gestión de cuotas y operaciones de archivos; no basta con introducir una URL. No se deben mostrar como destinos activos hasta implementar y probar cada conector.
 - **Nube:** Google Drive, OneDrive, Dropbox, S3-compatible y WebDAV requieren adaptadores API, OAuth/credenciales y gestión de streaming. No se presentan como destinos disponibles hasta que el proveedor esté conectado y probado. Esta versión aún no ofrece esos conectores.
 
 La selección de almacenamiento cambia la ubicación activa; **no copia ni sincroniza** los archivos entre ubicaciones. El USB debe estar conectado y montado en el host de Deployments, no en el dispositivo cliente.
@@ -29,7 +30,7 @@ El manifiesto `homedroid-deploy.json` documenta los valores esperados; si Deploy
 
 ## USB y volúmenes montados
 
-El host debe montar la unidad antes de iniciar/usar el NAS y conceder al usuario del proceso Node permisos de lectura y escritura. La UI consulta `GET /api/storage` y muestra cada unidad detectada; las unidades no montadas no se pueden seleccionar. Para rutas de montaje personalizadas, definir por ejemplo:
+El host debe montar la unidad antes de iniciar/usar el NAS y conceder al usuario del proceso Node permisos de lectura y escritura. La UI consulta `GET /api/storage` y muestra cada unidad detectada; las unidades no montadas no se pueden seleccionar. `REMOTE_STORAGE_PATH` permite registrar un volumen remoto montado en una ruta distinta de los prefijos USB. `NAS_REPOSITORY_PATH` registra una segunda ruta de volumen montado. Para rutas de montaje USB personalizadas, definir por ejemplo:
 
 ```env
 NAS_USB_MOUNT_ROOTS=/media,/mnt,/run/media,/srv/usb
@@ -51,7 +52,8 @@ No se incluye un instalador automático de Samba: la instalación, creación del
 | `PORT` | `8787` | Puerto HTTP |
 | `NAS_DATA_DIR` | `./data` | Directorio persistente |
 | `LOCAL_STORAGE_PATH` | `$NAS_DATA_DIR/videos` | Videos locales |
-| `REMOTE_STORAGE_PATH` | vacío | Compatibilidad con volumen remoto montado |
+| `REMOTE_STORAGE_PATH` | vacío | Ruta de volumen remoto montado (USB, SMB/NFS montado en host) |
+| `NAS_REPOSITORY_PATH` | vacío | Segundo volumen o repositorio montado |
 | `NAS_REPOSITORY_PATH` | vacío | Ruta de otro volumen montado |
 | `NAS_USB_MOUNT_ROOTS` | rutas Linux comunes | Prefijos para detección USB |
 
@@ -69,7 +71,7 @@ No se incluye un instalador automático de Samba: la instalación, creación del
 - `GET /healthz`, `GET /health`
 - `GET /api/status`
 - `GET /api/storage`
-- `PUT /api/storage` — `{"target":"local"}`, `{"target":"usb:/mnt/usb/MI_DISCO"}` o `{"target":"repository"}`
+- `PUT /api/storage` — `{"target":"local"}`, `{"target":"usb:/mnt/usb/MI_DISCO"}`, `{"target":"remote-volume"}` o `{"target":"repository"}`
 - `GET /api/videos?q=texto`
 - `GET /api/videos/{ruta}/stream`
 - `GET /api/videos/{ruta}/download`
