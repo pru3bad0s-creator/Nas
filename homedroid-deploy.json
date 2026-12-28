@@ -1,6 +1,6 @@
 {
   "name": "nas-video",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "runtime": "node",
   "node_version": "20",
   "build": "npm run build",
@@ -10,8 +10,7 @@
   "environment": {
     "HOST": "0.0.0.0",
     "PORT": "3004",
-    "NAS_DATA_DIR": "/var/lib/nas-video",
-    "NAS_SMB_SHARE_PATH": "/var/lib/nas-video/share"
+    "NAS_DATA_DIR": "/var/lib/nas-video"
   },
   "persistent_paths": [
     "/var/lib/nas-video"
@@ -19,8 +18,8 @@
   "network": {
     "scope": "lan",
     "http_port": 3004,
-    "smb_port": 445,
-    "smb_host_service": "samba"
+    "https_port_optional": 3443,
+    "sftp_port_optional": 2222
   },
   "storage": {
     "local": "/var/lib/nas-video/videos",
@@ -28,6 +27,10 @@
     "cloud_mounts_variable": "NAS_CLOUD_MOUNTS"
   },
   "secrets": [
+    "NAS_FILE_USER",
+    "NAS_FILE_PASSWORD",
+    "NAS_SFTP_USER",
+    "NAS_SFTP_PASSWORD",
     "NAS_ADMIN_TOKEN"
   ]
 }

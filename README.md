@@ -26,7 +26,7 @@ El selector del panel cambia el filesystem activo. Los destinos remotos no se me
 2. **USB:** unidad conectada y montada en el host Linux. Se detectan montajes bajo `/media`, `/mnt`, `/run/media`, `/mnt/usb` y `/mnt/disks`; ampliar con `NAS_USB_MOUNT_ROOTS`.
 3. **Volumen de red:** SMB/NFS/WebDAV montado en el host y registrado mediante `REMOTE_STORAGE_PATH`.
 4. **Otro repositorio/carpeta:** segunda ruta montada mediante `NAS_REPOSITORY_PATH`.
-5. **Nube independiente:** Google Drive, OneDrive, Dropbox, S3 compatible, WebDAV y pCloud pueden exponerse mediante puntos de montaje de rclone. La aplicación no guarda tokens ni contraseñas y no necesita SDK cloud.
+5. **Nube independiente:** Google Drive, OneDrive, Dropbox, S3 compatible, WebDAV y pCloud pueden exponerse mediante puntos de montaje de rclone. La aplicación no necesita SDK cloud; el archivo rclone.conf se guarda fuera de GitHub con permisos 0600.
 
 ### Google Drive y otros proveedores
 
@@ -46,7 +46,7 @@ NAS_CLOUD_MOUNTS={"google-drive":"/mnt/cloud/google-drive","onedrive":"/mnt/clou
 
 Solo se listan como seleccionables los destinos cuyo directorio está realmente montado. Configura únicamente los proveedores que uses. Las credenciales OAuth y el archivo de configuración de rclone deben guardarse fuera de GitHub, con permisos restrictivos. La plataforma debe permitir el montaje persistente y compartirlo con el proceso Node; si el contenedor/sandbox de Deployments no comparte el montaje del host, no podrá acceder a la nube.
 
-**Rendimiento:** para video grande, streaming y escritura sostenida, USB o SMB/NFS local suelen ser más estables. Google Drive y otros servicios cloud dependen de Internet, cuotas/API, latencia y caché VFS; no se garantiza que una cámara Xiaomi pueda escribir directamente a Google Drive. La cámara debe usar SMB compatible en LAN, no rclone ni Google Drive como protocolo.
+**Rendimiento:** para video grande, streaming y escritura sostenida, USB o SMB/NFS local suelen ser más estables. Google Drive y otros servicios cloud dependen de Internet, cuotas/API, latencia y caché VFS; no se garantiza que una cámara Xiaomi pueda escribir directamente a Google Drive. Este servicio ya no publica SMB; los volúmenes SMB/NFS externos solo pueden usarse si ya están montados en el host.
 
 ## Variables de entorno
 
@@ -71,20 +71,27 @@ Solo se listan como seleccionables los destinos cuyo directorio está realmente 
 
 Endpoints: `GET /healthz`, `GET /api/status`, `GET /api/storage`, `PUT /api/storage`, `GET /api/videos?q=`, `GET /api/videos/{ruta}/stream`, `GET /api/videos/{ruta}/download`, `POST /api/videos/move`, `DELETE /api/videos/{ruta}`.
 
-## Windows y cámaras Xiaomi (SMB)
+## Acceso de archivos: HTTP, WebDAV, HTTPS y SFTP
 
-El panel Node.js no es un servidor SMB. Samba debe ejecutarse en el host y compartir el volumen correspondiente; el host/Deployments debe permitir TCP 445 en la LAN. No exponer SMB a Internet. La compatibilidad de cámara depende del modelo y firmware. Una cámara no debe apuntar a Google Drive; si necesita SMB, debe apuntar al recurso compartido de la LAN.
+El servicio de archivos se ejecuta dentro del proceso Node.js; no necesita Samba, systemd, sudo ni un demonio SMB en el host.
+
+- **HTTP:** `http://HOST:3004/files/` permite navegar, descargar y subir archivos mediante `PUT`.
+- **WebDAV:** `http://HOST:3004/dav/` implementa `OPTIONS`, `PROPFIND`, `GET`, `HEAD`, `PUT`, `DELETE`, `MKCOL`, `MOVE` y `COPY`. Comparte el puerto HTTP 3004.
+- **HTTPS:** listener TLS nativo opcional. Define `NAS_TLS_KEY_FILE`, `NAS_TLS_CERT_FILE` y opcionalmente `NAS_HTTPS_PORT` (default 3443). Los certificados deben existir y ser legibles por el proceso Node.
+- **SFTP:** servidor SSH/SFTP opcional dentro de Node.js mediante la biblioteca mantenida `ssh2`. Activa `NAS_SFTP_ENABLED=true`, define `NAS_SFTP_USER`, `NAS_SFTP_PASSWORD` (mínimo 12 caracteres) y opcionalmente `NAS_SFTP_PORT` (default 2222). Se genera una clave Ed25519 persistente en `NAS_DATA_DIR/sftp_host_ed25519`; protege el volumen persistente y verifica la huella del host en el primer acceso.
+
+### Credenciales y seguridad
+
+HTTP/WebDAV requieren `NAS_FILE_USER` y `NAS_FILE_PASSWORD`. Si no están definidos, el endpoint responde 503 y no expone archivos. La autenticación básica debe usarse sobre HTTPS en redes no confiables. SFTP usa autenticación por contraseña y comparación de credenciales en tiempo constante. No publiques estos puertos en Internet sin TLS, firewall y controles adicionales.
+
+Endpoints de servicio: `GET /api/services` informa el estado de HTTP, WebDAV, HTTPS y SFTP. WebDAV y HTTP comparten el filesystem activo seleccionado en el panel; SFTP usa exactamente el mismo destino. La API de videos existente permanece disponible.
+
+**Compatibilidad:** Windows 11 puede acceder por WebDAV o HTTP; SFTP requiere un cliente SFTP. Las cámaras Xiaomi varían por modelo y firmware: si un modelo exige SMB, no podrá conectarse directamente a WebDAV/SFTP. Esta alternativa elimina la dependencia de Samba, pero no garantiza compatibilidad con cámaras que solo implementan SMB.
 
 ## Seguridad y límites
 
-- API sin autenticación propia: limitar a LAN confiable o proteger mediante proxy/autenticación de Deployments.
+- API de administración y videos sin autenticación propia: limitar a LAN confiable o proteger mediante proxy/autenticación de Deployments. HTTP/WebDAV de archivos exige credenciales.
 - No almacenar secretos cloud en GitHub ni en el frontend.
 - Un cambio de destino solo cambia la ubicación activa; no realiza migración, replicación ni backup.
-- GitHub Actions valida build y pruebas Node. No valida USB físico, OAuth, rclone, montaje real, SMB host ni cámara.
+- GitHub Actions valida build y pruebas Node. No valida USB físico, OAuth, rclone, TLS real, acceso SFTP desde clientes ni compatibilidad de cámaras.
 
-
-## SMB integrado con Windows y cámaras
-
-El panel administra credenciales Samba y permite guardar `rclone.conf` mediante un helper privilegiado instalado en el host. Las aplicaciones cliente (Windows y cámara Xiaomi compatible) no requieren instalar Samba ni software adicional: usan SMB integrado; Samba se ejecuta únicamente en el servidor/host que publica el NAS. El mismo campo `NAS_ADMIN_TOKEN` protege ambas operaciones. Configura NAS_ADMIN_TOKEN como secreto en Deployments y ejecuta `sudo bash scripts/install-samba-host.sh USUARIO_RUNTIME_NODE` en un host Debian/Ubuntu, reemplazando el argumento por el usuario Linux real del proceso Node.js con systemd, apt y permisos de administrador. El helper queda instalado como root y sudo solo permite ejecutar ese helper específico. La contraseña se entrega a smbpasswd y no se persiste en la aplicación. El recurso HOMEDROID_NAS apunta a la ubicación activa mediante un enlace simbólico administrado por el servicio.
-
-Si HomeDroid Deployments ejecuta la aplicación en un contenedor aislado sin acceso a systemd/sudo ni a la red del host, el SMB debe instalarse en el host de Deployments por separado; declarar TCP 445 en el manifiesto no crea el servidor SMB. No exponer el puerto 445 a Internet.

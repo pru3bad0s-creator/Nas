@@ -1,14 +1,17 @@
 {
   "name": "nas-video",
-  "version": "2.0.0",
+  "version": "2.2.0",
   "private": true,
-  "description": "NAS local para HomeDroid Deployments: panel y API en Node.js nativo.",
+  "description": "NAS de archivos y video para HomeDroid Deployments: HTTP, WebDAV, HTTPS y SFTP en Node.js.",
   "engines": {
     "node": ">=20"
   },
   "scripts": {
-    "build": "node --check server.js && node --check scripts/nas-smb-user.js && node --check frontend/app.js",
+    "build": "node --check server.js && node --check file-services.js && node --check sftp-service.js && node --check frontend/app.js",
     "start": "node server.js",
     "test": "node --test"
+  },
+  "dependencies": {
+    "ssh2": "^1.16.0"
   }
 }
