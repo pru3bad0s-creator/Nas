@@ -26,7 +26,7 @@ El selector del panel cambia el filesystem activo. Los destinos remotos no se me
 2. **USB:** unidad conectada y montada en el host Linux. Se detectan montajes bajo `/media`, `/mnt`, `/run/media`, `/mnt/usb` y `/mnt/disks`; ampliar con `NAS_USB_MOUNT_ROOTS`.
 3. **Volumen de red:** SMB/NFS/WebDAV montado en el host y registrado mediante `REMOTE_STORAGE_PATH`.
 4. **Otro repositorio/carpeta:** segunda ruta montada mediante `NAS_REPOSITORY_PATH`.
-5. **Nube independiente:** Google Drive, OneDrive, Dropbox, S3 compatible, WebDAV y pCloud pueden exponerse mediante puntos de montaje de rclone. La aplicación no guarda tokens ni contraseñas y no necesita SDK cloud.
+5. **Nube independiente:** Google Drive, OneDrive, Dropbox, S3 compatible, WebDAV y pCloud pueden exponerse mediante puntos de montaje de rclone. La aplicación no necesita SDK cloud; el archivo rclone.conf se guarda fuera de GitHub con permisos 0600.
 
 ### Google Drive y otros proveedores
 
@@ -46,7 +46,7 @@ NAS_CLOUD_MOUNTS={"google-drive":"/mnt/cloud/google-drive","onedrive":"/mnt/clou
 
 Solo se listan como seleccionables los destinos cuyo directorio está realmente montado. Configura únicamente los proveedores que uses. Las credenciales OAuth y el archivo de configuración de rclone deben guardarse fuera de GitHub, con permisos restrictivos. La plataforma debe permitir el montaje persistente y compartirlo con el proceso Node; si el contenedor/sandbox de Deployments no comparte el montaje del host, no podrá acceder a la nube.
 
-**Rendimiento:** para video grande, streaming y escritura sostenida, USB o SMB/NFS local suelen ser más estables. Google Drive y otros servicios cloud dependen de Internet, cuotas/API, latencia y caché VFS; no se garantiza que una cámara Xiaomi pueda escribir directamente a Google Drive. La cámara debe usar SMB compatible en LAN, no rclone ni Google Drive como protocolo.
+**Rendimiento:** para video grande, streaming y escritura sostenida, USB o SMB/NFS local suelen ser más estables. Google Drive y otros servicios cloud dependen de Internet, cuotas/API, latencia y caché VFS; no se garantiza que una cámara Xiaomi pueda escribir directamente a Google Drive. Este servicio ya no publica SMB; los volúmenes SMB/NFS externos solo pueden usarse si ya están montados en el host.
 
 ## Variables de entorno
 
