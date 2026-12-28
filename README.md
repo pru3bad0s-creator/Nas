@@ -71,9 +71,22 @@ Solo se listan como seleccionables los destinos cuyo directorio está realmente 
 
 Endpoints: `GET /healthz`, `GET /api/status`, `GET /api/storage`, `PUT /api/storage`, `GET /api/videos?q=`, `GET /api/videos/{ruta}/stream`, `GET /api/videos/{ruta}/download`, `POST /api/videos/move`, `DELETE /api/videos/{ruta}`.
 
-## Windows y cámaras Xiaomi (SMB)
+## Acceso de archivos: HTTP, WebDAV, HTTPS y SFTP
 
-El panel Node.js no es un servidor SMB. Samba debe ejecutarse en el host y compartir el volumen correspondiente; el host/Deployments debe permitir TCP 445 en la LAN. No exponer SMB a Internet. La compatibilidad de cámara depende del modelo y firmware. Una cámara no debe apuntar a Google Drive; si necesita SMB, debe apuntar al recurso compartido de la LAN.
+El servicio de archivos se ejecuta dentro del proceso Node.js; no necesita Samba, systemd, sudo ni un demonio SMB en el host.
+
+- **HTTP:** `http://HOST:3004/files/` permite navegar, descargar y subir archivos mediante `PUT`.
+- **WebDAV:** `http://HOST:3004/dav/` implementa `OPTIONS`, `PROPFIND`, `GET`, `HEAD`, `PUT`, `DELETE`, `MKCOL`, `MOVE` y `COPY`. Comparte el puerto HTTP 3004.
+- **HTTPS:** listener TLS nativo opcional. Define `NAS_TLS_KEY_FILE`, `NAS_TLS_CERT_FILE` y opcionalmente `NAS_HTTPS_PORT` (default 3443). Los certificados deben existir y ser legibles por el proceso Node.
+- **SFTP:** servidor SSH/SFTP opcional dentro de Node.js mediante la biblioteca mantenida `ssh2`. Activa `NAS_SFTP_ENABLED=true`, define `NAS_SFTP_USER`, `NAS_SFTP_PASSWORD` (mínimo 12 caracteres) y opcionalmente `NAS_SFTP_PORT` (default 2222). Se genera una clave Ed25519 persistente en `NAS_DATA_DIR/sftp_host_ed25519`; protege el volumen persistente y verifica la huella del host en el primer acceso.
+
+### Credenciales y seguridad
+
+HTTP/WebDAV requieren `NAS_FILE_USER` y `NAS_FILE_PASSWORD`. Si no están definidos, el endpoint responde 503 y no expone archivos. La autenticación básica debe usarse sobre HTTPS en redes no confiables. SFTP usa autenticación por contraseña y comparación de credenciales en tiempo constante. No publiques estos puertos en Internet sin TLS, firewall y controles adicionales.
+
+Endpoints de servicio: `GET /api/services` informa el estado de HTTP, WebDAV, HTTPS y SFTP. WebDAV y HTTP comparten el filesystem activo seleccionado en el panel; SFTP usa exactamente el mismo destino. La API de videos existente permanece disponible.
+
+**Compatibilidad:** Windows 11 puede acceder por WebDAV o HTTP; SFTP requiere un cliente SFTP. Las cámaras Xiaomi varían por modelo y firmware: si un modelo exige SMB, no podrá conectarse directamente a WebDAV/SFTP. Esta alternativa elimina la dependencia de Samba, pero no garantiza compatibilidad con cámaras que solo implementan SMB.
 
 ## Seguridad y límites
 
