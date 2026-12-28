@@ -1,31 +1,36 @@
-# Despliegue local
+# Despliegue nativo en HomeDroid Deployments
 
-## Recomendación de host
-PC o mini-PC Linux conectado por Ethernet al router y con disco de datos dedicado. Windows puede acceder al recurso SMB; no se recomienda alojar el servidor en un servicio PaaS porque las cámaras requieren SMB dentro de la LAN y almacenamiento persistente local.
+## Configuración de la aplicación
 
-## Pasos
-1. Instalar Docker Engine y el plugin Compose.
-2. Clonar el repositorio y crear `.env` desde `.env.example`.
-3. Definir una contraseña SMB larga y única. No reutilizar credenciales personales.
-4. Crear `data/videos` y `data/remote`; asignar permisos para el UID/GID configurado.
-5. Ejecutar `docker compose config` y revisar los puertos.
-6. Ejecutar `docker compose up -d --build`.
-7. Verificar `http://HOST:8000/health`, panel `http://HOST:8080` y SMB `\\HOST\Videos`.
+- Runtime: Python 3.10 o superior.
+- Build: `python3 -m pip install -r backend/requirements.txt`
+- Start: `sh scripts/start.sh`
+- Puerto: variable `PORT` de Deployments (fallback 8787).
+- Health check: `/healthz`.
+- Persistencia: asignar un volumen/directorio persistente a `NAS_DATA_DIR`.
+- Valor sugerido para host local: `/var/lib/nas-video`.
 
-## Ubicación remota
-Montar el recurso remoto en el host, por ejemplo en `/mnt/nas-remote`, y sustituir el volumen `./data/remote:/data/remote` por `/mnt/nas-remote:/data/remote` en Compose. No activar modo remoto hasta confirmar el montaje. La selección cambia la raíz usada por la API, no sincroniza ni migra los datos.
+No se usa Docker, Dockerfile ni Compose. El servicio web/API es un proceso nativo iniciado por Deployments.
 
-## Puertos
-| Puerto | Servicio | Uso |
-|---|---|---|
-| TCP 445 | Samba | Windows y cámaras compatibles |
-| TCP 8080 | Web | Panel de administración |
-| TCP 8000 | FastAPI | API y salud |
+## Host SMB
 
-Restringir los tres puertos a la LAN mediante firewall. SMB no debe exponerse a Internet.
+El Deployment HTTP no crea por sí solo un servidor SMB. En el host Linux de la misma LAN, instalar Samba una sola vez:
 
-## Operación
-- `docker compose logs -f api samba`
-- `docker compose restart`
-- `docker compose down` (no elimina `./data`)
-- Backup periódico de `data/videos` y del montaje remoto.
+```bash
+sudo sh scripts/install-samba-host.sh
+```
+
+Este paso requiere privilegios administrativos del host. Si Deployments se ejecuta en un entorno aislado sin acceso al host, el administrador de la plataforma debe habilitar el servicio Samba y el puerto TCP 445 en el host. No se puede sustituir SMB por HTTP para la configuración NAS de la cámara.
+
+Asegurar que Samba y la aplicación usan exactamente el mismo directorio persistente. No usar rutas temporales del runtime.
+
+## Comprobaciones
+
+1. Deployment en estado Running.
+2. `GET http://HOST:PORT/healthz` devuelve HTTP 200.
+3. `GET /api/status` muestra capacidad y ruta persistente.
+4. `smbclient -L localhost -U nasuser` enumera `Videos`.
+5. Windows puede crear, leer y borrar un archivo de prueba.
+6. La cámara Xiaomi detecta el recurso SMB (solo modelos compatibles).
+
+No marcar SMB ni la cámara como validados hasta completar las pruebas físicas.
