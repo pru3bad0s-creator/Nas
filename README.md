@@ -88,7 +88,7 @@ Configura las variables siguientes en el servicio. Los valores de contraseñas s
 |---|---|---|
 | `HOST` | `0.0.0.0` | Escucha HTTP |
 | `PORT` | `3004` | Puerto HTTP principal |
-| `NAS_DATA_DIR` | `/var/lib/nas-video` | Volumen persistente |
+| `NAS_DATA_DIR` | `/var/lib/nas-video` | Volumen persistente |\n| `NAS_ADMIN_TOKEN` | Secret largo aleatorio | Protege la carga de configuración rclone |
 | `NAS_WEBDAV_USER` | `nasdav` | Usuario WebDAV |
 | `NAS_WEBDAV_PASSWORD` | Secret | Contraseña WebDAV |
 | `HTTPS_PORT` | `3443` | Puerto HTTPS |
@@ -124,5 +124,5 @@ Genera una clave de host en un entorno confiable y almacénala en el volumen per
 - WebDAV usa autenticación Basic: úsalo únicamente detrás de HTTPS o en una LAN confiable; no envíes credenciales Basic por Internet en HTTP.
 - SFTP requiere secreto fuerte y clave de host persistente. La implementación expone solo SFTP, no shell ni ejecución remota.
 - El almacenamiento SFTP/WebDAV es el filesystem activo seleccionado en el panel.
-- GitHub Actions valida sintaxis/build/tests, pero no puede probar puertos, TLS, SFTP o WebDAV en tu instancia real de Deployments.
+- El workflow de GitHub Actions instala dependencias y ejecuta build/tests en cada push; la ejecución del último commit debe confirmarse en la pestaña Actions. CI no prueba puertos, TLS, SFTP ni WebDAV en la instancia real de Deployments.
 - SMB/Samba queda fuera de esta arquitectura; Windows puede usar WebDAV o SFTP mediante clientes compatibles. La cámara Xiaomi solo podrá usar WebDAV/SFTP si su modelo/firmware los admite; si exige SMB, no será compatible con este servicio sin un servidor SMB externo.
