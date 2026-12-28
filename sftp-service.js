@@ -56,11 +56,14 @@ async function startSftp(getRoot) {
               try{
                 const root=path.resolve(await getRoot()), full=safe(root,p);
                 await fsp.mkdir(path.dirname(full),{recursive:true});
-                let mode="r";
-                if((flags&OPEN_MODE.WRITE)&&(flags&OPEN_MODE.READ))mode="r+";
-                else if(flags&OPEN_MODE.WRITE)mode=(flags&OPEN_MODE.APPEND)?"a":"w";
-                if(flags&OPEN_MODE.CREAT) mode=(flags&OPEN_MODE.EXCL)?"wx":(flags&OPEN_MODE.TRUNC)?"w":mode==="r"?"a+":mode;
-                const fh=await fsp.open(full,mode,0o600);
+                const read=Boolean(flags&OPEN_MODE.READ),write=Boolean(flags&OPEN_MODE.WRITE),create=Boolean(flags&OPEN_MODE.CREAT),exclusive=Boolean(flags&OPEN_MODE.EXCL),truncate=Boolean(flags&OPEN_MODE.TRUNC);
+                if(!read&&!write)throw Error("Invalid open mode");
+                let mode=write?(read?"r+":"r+"):"r";
+                if(write&&truncate)mode=read?"w+":"w";
+                if(write&&create&&exclusive)mode=read?"wx+":"wx";
+                let fh;
+                try{fh=await fsp.open(full,mode,0o600);}
+                catch(e){if(e.code!=="ENOENT"||!create||exclusive||!write)throw e;fh=await fsp.open(full,read?"w+":"w",0o600);}
                 sftp.handle(id,handle({type:"file",fh,full}));
               }catch(e){fail(id,e);}
             })
