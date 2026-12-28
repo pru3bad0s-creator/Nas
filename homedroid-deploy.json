@@ -1,6 +1,6 @@
 {
   "name": "nas-video",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "runtime": "node",
   "node_version": "20",
   "build": "npm run build",
@@ -18,5 +18,10 @@
     "http_port": 3004,
     "smb_port": 445,
     "smb_host_service": "samba"
+  },
+  "storage": {
+    "local": "/var/lib/nas-video/videos",
+    "remote_mounts_from_environment": true,
+    "cloud_mounts_variable": "NAS_CLOUD_MOUNTS"
   }
 }

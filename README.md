@@ -1,87 +1,83 @@
 # NAS Video — HomeDroid Deployments
 
-NAS de videos para HomeDroid Deployments, ejecutado en Node.js 20 o superior. No requiere Python ni Docker. El servicio HTTP ofrece panel web y API; el almacenamiento se monta desde el host Linux.
+Servicio NAS de video en Node.js 20+, panel/API HTTP, almacenamiento local y destinos remotos independientes. Sin Docker y sin runtime Python.
 
-## Arquitectura
-
-- **Local:** directorio persistente `NAS_DATA_DIR/videos`.
-- **USB:** unidades montadas en el host, detectadas desde `/proc/self/mountinfo` bajo `/media`, `/mnt`, `/run/media`, `/mnt/usb` o `/mnt/disks`. Se puede personalizar con `NAS_USB_MOUNT_ROOTS`.
-- **Volumen remoto montado:** `REMOTE_STORAGE_PATH`, para un disco USB, NAS remoto por SMB/NFS o volumen de red previamente montado en el host. También puede exponerse una ruta adicional con `NAS_REPOSITORY_PATH`.
-- **Nube por API:** Google Drive, OneDrive, Dropbox y S3 no están conectados en esta versión. Requieren sus respectivos adaptadores API, OAuth/credenciales, gestión de cuotas y operaciones de archivos; no basta con introducir una URL. No se deben mostrar como destinos activos hasta implementar y probar cada conector.
-- **Nube:** Google Drive, OneDrive, Dropbox, S3-compatible y WebDAV requieren adaptadores API, OAuth/credenciales y gestión de streaming. No se presentan como destinos disponibles hasta que el proveedor esté conectado y probado. Esta versión aún no ofrece esos conectores.
-
-La selección de almacenamiento cambia la ubicación activa; **no copia ni sincroniza** los archivos entre ubicaciones. El USB debe estar conectado y montado en el host de Deployments, no en el dispositivo cliente.
-
-## Deployments
+## Despliegue solicitado
 
 | Campo | Valor |
 |---|---|
-| Repositorio | `pru3bad0s-creator/Nas` |
-| Rama | `main` |
-| Runtime | Node.js 20+ |
+| Source | Git · `pru3bad0s-creator/Nas` |
+| Branch | `main` |
+| Runtime | Node.js |
+| Port | `3004` |
+| URL LAN | `http://192.168.100.40:3004` |
 | Build | `npm run build` |
 | Start | `npm start` |
-| Puerto | `3004` (configuración actual de Deployments; se respeta `PORT`) |
-| Health check | `/healthz` |
-| Persistencia | `/var/lib/nas-video` |
-| Variable | `NAS_DATA_DIR=/var/lib/nas-video` |
+| Health | `/healthz` |
+| Persistencia local | `/var/lib/nas-video` |
 
-El manifiesto `homedroid-deploy.json` documenta los valores esperados; si Deployments utiliza otro esquema, mapear los campos manualmente. GitHub almacena el código, no ejecuta el servicio ni proporciona el disco.
+Deployments debe proporcionar Node.js 20+, persistencia y el puerto 3004. El manifiesto no sustituye la configuración real de la plataforma.
 
-## USB y volúmenes montados
+## Almacenamiento: separado del servicio
 
-El host debe montar la unidad antes de iniciar/usar el NAS y conceder al usuario del proceso Node permisos de lectura y escritura. La UI consulta `GET /api/storage` y muestra cada unidad detectada; las unidades no montadas no se pueden seleccionar. `REMOTE_STORAGE_PATH` permite registrar un volumen remoto montado en una ruta distinta de los prefijos USB. `NAS_REPOSITORY_PATH` registra una segunda ruta de volumen montado. Para rutas de montaje USB personalizadas, definir por ejemplo:
+El selector del panel cambia el filesystem activo. Los destinos remotos no se mezclan con la carpeta local ni se presentan como disponibles hasta que su punto de montaje está activo. Cambiar de destino **no copia ni sincroniza** archivos.
 
-```env
-NAS_USB_MOUNT_ROOTS=/media,/mnt,/run/media,/srv/usb
+1. **Local:** volumen persistente `NAS_DATA_DIR/videos`.
+2. **USB:** unidad conectada y montada en el host Linux. Se detectan montajes bajo `/media`, `/mnt`, `/run/media`, `/mnt/usb` y `/mnt/disks`; ampliar con `NAS_USB_MOUNT_ROOTS`.
+3. **Volumen de red:** SMB/NFS/WebDAV montado en el host y registrado mediante `REMOTE_STORAGE_PATH`.
+4. **Otro repositorio/carpeta:** segunda ruta montada mediante `NAS_REPOSITORY_PATH`.
+5. **Nube independiente:** Google Drive, OneDrive, Dropbox, S3 compatible, WebDAV y pCloud pueden exponerse mediante puntos de montaje de rclone. La aplicación no guarda tokens ni contraseñas y no necesita SDK cloud.
+
+### Google Drive y otros proveedores
+
+La integración se realiza a través de rclone en el host, no mediante el repositorio Git ni mediante una URL pegada en el navegador. El administrador configura un remoto OAuth fuera del repositorio y lo monta en una ruta estable. Ejemplo conceptual para Google Drive:
+
+```bash
+rclone config
+sudo mkdir -p /mnt/cloud/google-drive
+rclone mount gdrive: /mnt/cloud/google-drive --vfs-cache-mode writes --daemon
 ```
 
-## SMB para Windows y cámaras Xiaomi
+El nombre `gdrive:` debe coincidir con el remoto creado durante `rclone config`. El host requiere rclone, FUSE, permisos de montaje y que el proceso NAS vea ese montaje (mismo namespace de montaje). En `.env` de Deployments definir:
 
-El panel HTTP no implementa SMB. Para acceder desde Windows o una cámara compatible, Samba debe ejecutarse en el host Linux y compartir el mismo directorio persistente. No se debe exponer TCP 445 a Internet.
+```env
+NAS_CLOUD_MOUNTS={"google-drive":"/mnt/cloud/google-drive","onedrive":"/mnt/cloud/onedrive","dropbox":"/mnt/cloud/dropbox","s3":"/mnt/cloud/s3","webdav":"/mnt/cloud/webdav"}
+```
 
-No se incluye un instalador automático de Samba: la instalación, creación del usuario, permisos y configuración del recurso compartido dependen de la distribución Linux y de las capacidades del host. En Windows se accede mediante `\\IP_DEL_HOST\Videos`. La compatibilidad de grabación de una cámara Xiaomi depende de su modelo/firmware y de que permita configurar un recurso SMB.
+Solo se listan como seleccionables los destinos cuyo directorio está realmente montado. Configura únicamente los proveedores que uses. Las credenciales OAuth y el archivo de configuración de rclone deben guardarse fuera de GitHub, con permisos restrictivos. La plataforma debe permitir el montaje persistente y compartirlo con el proceso Node; si el contenedor/sandbox de Deployments no comparte el montaje del host, no podrá acceder a la nube.
 
-**Importante:** si Deployments aísla cada aplicación y no permite que Samba del host acceda al volumen persistente, el panel funcionará, pero ese entorno no podrá ofrecer el recurso SMB a Windows/cámaras sin un servicio Samba con acceso al mismo volumen.
+**Rendimiento:** para video grande, streaming y escritura sostenida, USB o SMB/NFS local suelen ser más estables. Google Drive y otros servicios cloud dependen de Internet, cuotas/API, latencia y caché VFS; no se garantiza que una cámara Xiaomi pueda escribir directamente a Google Drive. La cámara debe usar SMB compatible en LAN, no rclone ni Google Drive como protocolo.
 
-## Variables
+## Variables de entorno
 
-| Variable | Default | Uso |
-|---|---|---|
-| `HOST` | `0.0.0.0` | Interfaz de escucha |
-| `PORT` | `8787` | Puerto HTTP |
-| `NAS_DATA_DIR` | `./data` | Directorio persistente |
-| `LOCAL_STORAGE_PATH` | `$NAS_DATA_DIR/videos` | Videos locales |
-| `REMOTE_STORAGE_PATH` | vacío | Ruta de volumen remoto montado (USB, SMB/NFS montado en host) |
-| `NAS_REPOSITORY_PATH` | vacío | Segundo volumen o repositorio montado |
-| `NAS_REPOSITORY_PATH` | vacío | Ruta de otro volumen montado |
-| `NAS_USB_MOUNT_ROOTS` | rutas Linux comunes | Prefijos para detección USB |
+| Variable | Función |
+|---|---|
+| `HOST` | Interfaz HTTP; default `0.0.0.0` |
+| `PORT` | Puerto HTTP; Deployments: `3004` |
+| `NAS_DATA_DIR` | Datos persistentes locales |
+| `LOCAL_STORAGE_PATH` | Sobrescribe la carpeta local de videos |
+| `REMOTE_STORAGE_PATH` | Punto de montaje de volumen remoto SMB/NFS/USB |
+| `NAS_REPOSITORY_PATH` | Segundo volumen/carpeta montada |
+| `NAS_USB_MOUNT_ROOTS` | Prefijos de detección de USB |
+| `NAS_CLOUD_MOUNTS` | JSON: IDs de proveedor a puntos de montaje rclone |
 
-## Funciones
+## Funciones del panel/API
 
-- Estado de salud, recuento de videos y espacio del filesystem activo.
-- Selección de almacenamiento local, USB detectado o volumen adicional montado.
-- Listado, búsqueda, reproducción con HTTP Range y descarga.
-- Movimiento/renombrado dentro del filesystem activo.
-- Eliminación con confirmación.
-- Preferencia de almacenamiento persistida entre reinicios.
+- Estado de salud y capacidad del filesystem activo.
+- Selector separado de local, USB, volumen de red, repositorio adicional y nube configurada.
+- Búsqueda, reproducción HTTP Range, descarga, mover y eliminar videos.
+- Preferencia de destino persistida en `settings.json`.
+- Los destinos remotos no montados se muestran deshabilitados y no se pueden activar.
 
-## API
+Endpoints: `GET /healthz`, `GET /api/status`, `GET /api/storage`, `PUT /api/storage`, `GET /api/videos?q=`, `GET /api/videos/{ruta}/stream`, `GET /api/videos/{ruta}/download`, `POST /api/videos/move`, `DELETE /api/videos/{ruta}`.
 
-- `GET /healthz`, `GET /health`
-- `GET /api/status`
-- `GET /api/storage`
-- `PUT /api/storage` — `{"target":"local"}`, `{"target":"usb:/mnt/usb/MI_DISCO"}`, `{"target":"remote-volume"}` o `{"target":"repository"}`
-- `GET /api/videos?q=texto`
-- `GET /api/videos/{ruta}/stream`
-- `GET /api/videos/{ruta}/download`
-- `POST /api/videos/move`
-- `DELETE /api/videos/{ruta}`
+## Windows y cámaras Xiaomi (SMB)
 
-## Seguridad y validación
+El panel Node.js no es un servidor SMB. Samba debe ejecutarse en el host y compartir el volumen correspondiente; el host/Deployments debe permitir TCP 445 en la LAN. No exponer SMB a Internet. La compatibilidad de cámara depende del modelo y firmware. Una cámara no debe apuntar a Google Drive; si necesita SMB, debe apuntar al recurso compartido de la LAN.
 
-- La API no incorpora autenticación HTTP propia: limitarla a una LAN confiable o protegerla mediante autenticación/proxy de Deployments.
-- No guardar secretos OAuth, claves S3 ni contraseñas en GitHub.
-- Mantener backups independientes antes de cambiar discos o eliminar archivos.
-- Build: `npm run build`; pruebas: `npm test`.
-- La CI de GitHub valida Node/build/tests, pero no demuestra acceso al USB físico, SMB del host, ni funcionamiento real de una cámara. Esas pruebas requieren el host de Deployments.
+## Seguridad y límites
+
+- API sin autenticación propia: limitar a LAN confiable o proteger mediante proxy/autenticación de Deployments.
+- No almacenar secretos cloud en GitHub ni en el frontend.
+- Un cambio de destino solo cambia la ubicación activa; no realiza migración, replicación ni backup.
+- GitHub Actions valida build y pruebas Node. No valida USB físico, OAuth, rclone, montaje real, SMB host ni cámara.

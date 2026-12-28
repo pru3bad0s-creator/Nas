@@ -1,36 +1,41 @@
-# Despliegue nativo en HomeDroid Deployments
+# HomeDroid Deployments — NAS Video
 
-## Configuración de la aplicación
+## Aplicación
 
-- Runtime: Python 3.10 o superior.
-- Build: `python3 -m pip install -r backend/requirements.txt`
-- Start: `sh scripts/start.sh`
-- Puerto: variable `PORT` de Deployments (fallback 8787).
-- Health check: `/healthz`.
-- Persistencia: asignar un volumen/directorio persistente a `NAS_DATA_DIR`.
-- Valor sugerido para host local: `/var/lib/nas-video`.
+- Source: `pru3bad0s-creator/Nas`, branch `main`.
+- Runtime: Node.js 20+.
+- Build: `npm run build`.
+- Start: `npm start`.
+- Puerto: `3004` (Deployments debe inyectar `PORT=3004`).
+- Health: `/healthz`.
+- Volumen persistente: `/var/lib/nas-video`.
 
-No se usa Docker, Dockerfile ni Compose. El servicio web/API es un proceso nativo iniciado por Deployments.
+No usa Docker ni Python. Mantener persistente `NAS_DATA_DIR`.
 
-## Host SMB
+## Separación de almacenamiento remoto
 
-El Deployment HTTP no crea por sí solo un servidor SMB. En el host Linux de la misma LAN, instalar Samba una sola vez:
+El proceso Node solo accede a carpetas. No implementa OAuth ni monta discos/nubes. El host debe montar USB, SMB/NFS o rclone antes de habilitar el destino. Variables:
 
-```bash
-sudo sh scripts/install-samba-host.sh
-```
+- `REMOTE_STORAGE_PATH=/mnt/nas-remote`
+- `NAS_REPOSITORY_PATH=/srv/nas-extra`
+- `NAS_CLOUD_MOUNTS={"google-drive":"/mnt/cloud/google-drive","onedrive":"/mnt/cloud/onedrive"}`
+- `NAS_USB_MOUNT_ROOTS=/media,/mnt,/run/media,/srv/usb`
 
-Este paso requiere privilegios administrativos del host. Si Deployments se ejecuta en un entorno aislado sin acceso al host, el administrador de la plataforma debe habilitar el servicio Samba y el puerto TCP 445 en el host. No se puede sustituir SMB por HTTP para la configuración NAS de la cámara.
+Para Google Drive, configurar rclone OAuth en el host, fuera del repo, y montar el remoto (ej. `rclone mount gdrive: /mnt/cloud/google-drive --vfs-cache-mode writes --daemon`). El punto debe ser visible en el namespace del proceso Node. La configuración de Deployments debe permitir ese volumen/montaje; si no, el proveedor aparecerá no montado y no podrá seleccionarse.
 
-Asegurar que Samba y la aplicación usan exactamente el mismo directorio persistente. No usar rutas temporales del runtime.
+No poner tokens, contraseñas o `rclone.conf` en GitHub. Asegurar permisos de lectura/escritura y caché para archivos grandes.
 
-## Comprobaciones
+## SMB
 
-1. Deployment en estado Running.
-2. `GET http://HOST:PORT/healthz` devuelve HTTP 200.
-3. `GET /api/status` muestra capacidad y ruta persistente.
-4. `smbclient -L localhost -U nasuser` enumera `Videos`.
-5. Windows puede crear, leer y borrar un archivo de prueba.
-6. La cámara Xiaomi detecta el recurso SMB (solo modelos compatibles).
+Samba es un servicio separado en el host. Comparte la carpeta de videos local/remota según el montaje y publica TCP 445 solo en LAN. Un deployment aislado que no comparte el volumen con Samba no puede ofrecer el mismo recurso SMB.
 
-No marcar SMB ni la cámara como validados hasta completar las pruebas físicas.
+## Validación
+
+1. Deployment Running y `GET /healthz` HTTP 200.
+2. `GET /api/storage` lista destinos; remotos sin montaje quedan deshabilitados.
+3. Cambiar a un destino montado y comprobar lectura/escritura.
+4. Probar streaming y mover archivo grande.
+5. Probar OAuth y reconexión del montaje cloud.
+6. Probar SMB desde Windows y, si aplica, desde el modelo Xiaomi exacto.
+
+CI no reemplaza las pruebas en el host físico.

@@ -2,10 +2,10 @@
 <html lang="es">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NAS Video</title><link rel="stylesheet" href="/style.css"></head>
 <body>
-<header><div><h1>NAS Video</h1><p>Almacenamiento local, USB y destinos montados</p></div><span id="health" class="badge">Conectando…</span></header>
+<header><div><h1>NAS Video</h1><p>Local, USB y nube en destinos independientes</p></div><span id="health" class="badge">Conectando…</span></header>
 <main>
 <section class="stats"><article><small>Videos</small><strong id="count">—</strong></article><article><small>Espacio usado</small><strong id="used">—</strong></article><article><small>Espacio libre</small><strong id="free">—</strong></article></section>
-<section class="toolbar"><input id="search" type="search" placeholder="Buscar video por nombre…"><label>Ubicación <select id="storage"><option value="local">Almacenamiento local</option></select></label><button id="refresh">Actualizar</button></section>
+<section class="toolbar"><input id="search" type="search" placeholder="Buscar video por nombre…"><label>Destino de almacenamiento <select id="storage"><option value="local">Almacenamiento local</option></select></label><button id="refresh">Actualizar</button></section>
 <div id="message" role="status"></div><section id="videos" class="videos"></section>
 </main><script src="/app.js"></script>
 </body></html>
