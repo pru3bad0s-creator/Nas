@@ -58,4 +58,8 @@ test("changing storage target preserves saved service credentials",async t=>{
   assert.equal(config.webdav.enabled,true);
   assert.equal(config.webdav.user,"dav-user");
   assert.equal(config.webdav.passwordConfigured,true);
+  r=await fetch(base+"/api/services/config",{method:"PUT",headers:auth,body:JSON.stringify({webdav:{enabled:true,user:"dav-user",password:""},https:{enabled:false,port:3443,keyFile:"",certFile:""},sftp:{enabled:false,port:2222,user:"",password:"",hostKey:""}})});
+  assert.equal(r.status,200,"blank password should preserve the stored secret");
+  r=await fetch(base+"/api/services/config",{headers:auth});
+  assert.equal((await r.json()).webdav.passwordConfigured,true);
 });
