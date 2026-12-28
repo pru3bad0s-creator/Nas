@@ -81,3 +81,10 @@ El panel Node.js no es un servidor SMB. Samba debe ejecutarse en el host y compa
 - No almacenar secretos cloud en GitHub ni en el frontend.
 - Un cambio de destino solo cambia la ubicación activa; no realiza migración, replicación ni backup.
 - GitHub Actions valida build y pruebas Node. No valida USB físico, OAuth, rclone, montaje real, SMB host ni cámara.
+
+
+## SMB integrado con Windows y cámaras
+
+El panel administra credenciales Samba mediante un helper privilegiado instalado en el host. Configura NAS_ADMIN_TOKEN como secreto en Deployments y ejecuta `sudo bash scripts/install-samba-host.sh` en un host Debian/Ubuntu con systemd, apt y permisos de administrador. El helper queda instalado como root y sudo solo permite ejecutar ese helper específico. La contraseña se entrega a smbpasswd y no se persiste en la aplicación. El recurso HOMEDROID_NAS apunta a la ubicación activa mediante un enlace simbólico administrado por el servicio.
+
+Si HomeDroid Deployments ejecuta la aplicación en un contenedor aislado sin acceso a systemd/sudo ni a la red del host, el SMB debe instalarse en el host de Deployments por separado; declarar TCP 445 en el manifiesto no crea el servidor SMB. No exponer el puerto 445 a Internet.
