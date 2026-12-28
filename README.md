@@ -71,20 +71,58 @@ Solo se listan como seleccionables los destinos cuyo directorio está realmente 
 
 Endpoints: `GET /healthz`, `GET /api/status`, `GET /api/storage`, `PUT /api/storage`, `GET /api/videos?q=`, `GET /api/videos/{ruta}/stream`, `GET /api/videos/{ruta}/download`, `POST /api/videos/move`, `DELETE /api/videos/{ruta}`.
 
-## Windows y cámaras Xiaomi (SMB)
+## Servicios de red Node.js (sin Samba)
 
-El panel Node.js no es un servidor SMB. Samba debe ejecutarse en el host y compartir el volumen correspondiente; el host/Deployments debe permitir TCP 445 en la LAN. No exponer SMB a Internet. La compatibilidad de cámara depende del modelo y firmware. Una cámara no debe apuntar a Google Drive; si necesita SMB, debe apuntar al recurso compartido de la LAN.
+El servicio ya no necesita Samba, systemd, sudo ni herramientas de sistema para compartir archivos. Los protocolos se ejecutan desde el proceso Node.js:
 
-## Seguridad y límites
+- **HTTP:** panel/API en el puerto publicado por Deployments (3004).
+- **HTTPS:** servidor TLS opcional en 3443, con certificado y clave PEM montados como secretos/archivos.
+- **WebDAV:** sobre HTTP en `/dav/`, compatible con clientes WebDAV; soporta OPTIONS, PROPFIND, GET, HEAD, PUT, MKCOL, MOVE, COPY y DELETE. Requiere `NAS_WEBDAV_USER` y `NAS_WEBDAV_PASSWORD`.
+- **SFTP:** servidor SSH/SFTP independiente (biblioteca Node `ssh2`) en 2222. Requiere `SFTP_ENABLED=true`, `NAS_SFTP_USER`, `NAS_SFTP_PASSWORD` (mínimo 12 caracteres) y `SFTP_HOST_KEY` con una clave privada OpenSSH persistente.
 
-- API sin autenticación propia: limitar a LAN confiable o proteger mediante proxy/autenticación de Deployments.
-- No almacenar secretos cloud en GitHub ni en el frontend.
-- Un cambio de destino solo cambia la ubicación activa; no realiza migración, replicación ni backup.
-- GitHub Actions valida build y pruebas Node. No valida USB físico, OAuth, rclone, montaje real, SMB host ni cámara.
+### Variables de Deployments
 
+Configura las variables siguientes en el servicio. Los valores de contraseñas son **Secrets**, nunca los escribas en Git:
 
-## SMB integrado con Windows y cámaras
+| Variable | Valor de ejemplo | Uso |
+|---|---|---|
+| `HOST` | `0.0.0.0` | Escucha HTTP |
+| `PORT` | `3004` | Puerto HTTP principal |
+| `NAS_DATA_DIR` | `/var/lib/nas-video` | Volumen persistente |
+| `NAS_WEBDAV_USER` | `nasdav` | Usuario WebDAV |
+| `NAS_WEBDAV_PASSWORD` | Secret | Contraseña WebDAV |
+| `HTTPS_PORT` | `3443` | Puerto HTTPS |
+| `HTTPS_KEY_FILE` | `/run/secrets/nas-key.pem` | Archivo PEM privado |
+| `HTTPS_CERT_FILE` | `/run/secrets/nas-cert.pem` | Certificado PEM |
+| `SFTP_ENABLED` | `true` | Habilita SFTP |
+| `SFTP_HOST` | `0.0.0.0` | Interfaz SFTP |
+| `SFTP_PORT` | `2222` | Puerto SSH/SFTP |
+| `NAS_SFTP_USER` | `nassftp` | Usuario SFTP |
+| `NAS_SFTP_PASSWORD` | Secret de 12+ caracteres | Contraseña SFTP |
+| `SFTP_HOST_KEY` | `/var/lib/nas-video/ssh/host_ed25519` | Clave privada de host SSH persistente |
 
-El panel administra credenciales Samba y permite guardar `rclone.conf` mediante un helper privilegiado instalado en el host. Las aplicaciones cliente (Windows y cámara Xiaomi compatible) no requieren instalar Samba ni software adicional: usan SMB integrado; Samba se ejecuta únicamente en el servidor/host que publica el NAS. El mismo campo `NAS_ADMIN_TOKEN` protege ambas operaciones. Configura NAS_ADMIN_TOKEN como secreto en Deployments y ejecuta `sudo bash scripts/install-samba-host.sh USUARIO_RUNTIME_NODE` en un host Debian/Ubuntu, reemplazando el argumento por el usuario Linux real del proceso Node.js con systemd, apt y permisos de administrador. El helper queda instalado como root y sudo solo permite ejecutar ese helper específico. La contraseña se entrega a smbpasswd y no se persiste en la aplicación. El recurso HOMEDROID_NAS apunta a la ubicación activa mediante un enlace simbólico administrado por el servicio.
+Genera una clave de host en un entorno confiable y almacénala en el volumen persistente (no la regeneres en cada reinicio). Ejemplo de generación en Linux: `ssh-keygen -t ed25519 -N "" -f host_ed25519`. Monta el archivo en el contenedor/servicio y define `SFTP_HOST_KEY` con esa ruta. Si el entorno no permite persistencia de claves o puertos TCP adicionales, no habilites SFTP allí.
 
-Si HomeDroid Deployments ejecuta la aplicación en un contenedor aislado sin acceso a systemd/sudo ni a la red del host, el SMB debe instalarse en el host de Deployments por separado; declarar TCP 445 en el manifiesto no crea el servidor SMB. No exponer el puerto 445 a Internet.
+### Publicación de puertos en HomeDroid Deployments
+
+1. Source Git: `pru3bad0s-creator/Nas`, branch `main`.
+2. Runtime Node.js 20+, Build `npm run build`, Start `npm start`.
+3. Publica HTTP TCP 3004 para el dashboard y API.
+4. Si la plataforma permite puertos adicionales, publica TCP 3443 para HTTPS y TCP 2222 para SFTP. No son rutas HTTP ni se deben mapear detrás de un proxy HTTP genérico.
+5. Asigna un volumen persistente a `/var/lib/nas-video`; monta los archivos PEM y la clave SSH en rutas de solo lectura (excepto la clave persistente).
+6. Añade las variables anteriores y los Secrets. Reinicia/redeploy para aplicar cambios.
+7. Verifica `GET /healthz` y `GET /api/services/status`. El dashboard muestra si HTTPS, WebDAV y SFTP están habilitados por configuración.
+
+**WebDAV URL:** `http://HOST:3004/dav/` (o `https://HOST:3443/dav/` si TLS está configurado).  
+**SFTP:** host de Deployments, puerto 2222, protocolo SFTP, usuario y contraseña configurados.  
+**HTTPS:** utiliza un certificado válido para el hostname; no uses certificados autofirmados en clientes de producción.
+
+### Límites de la plataforma y seguridad
+
+- HTTP y WebDAV comparten el puerto 3004; HTTPS y SFTP necesitan listeners TCP adicionales. Si HomeDroid Deployments solo expone un puerto HTTP, el panel y WebDAV funcionarán, pero HTTPS/SFTP no serán accesibles externamente hasta publicar sus puertos.
+- HTTPS no se activa sin certificado y clave. No se genera un certificado autofirmado automáticamente.
+- WebDAV usa autenticación Basic: úsalo únicamente detrás de HTTPS o en una LAN confiable; no envíes credenciales Basic por Internet en HTTP.
+- SFTP requiere secreto fuerte y clave de host persistente. La implementación expone solo SFTP, no shell ni ejecución remota.
+- El almacenamiento SFTP/WebDAV es el filesystem activo seleccionado en el panel.
+- GitHub Actions valida sintaxis/build/tests, pero no puede probar puertos, TLS, SFTP o WebDAV en tu instancia real de Deployments.
+- SMB/Samba queda fuera de esta arquitectura; Windows puede usar WebDAV o SFTP mediante clientes compatibles. La cámara Xiaomi solo podrá usar WebDAV/SFTP si su modelo/firmware los admite; si exige SMB, no será compatible con este servicio sin un servidor SMB externo.
