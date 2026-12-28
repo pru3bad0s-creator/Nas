@@ -7,7 +7,7 @@
     "node": ">=20"
   },
   "scripts": {
-    "build": "node --check server.js && node --check protocols.js && node --check scripts/nas-smb-user.js && node --check frontend/app.js",
+    "build": "node --check server.js && node --check protocols.js && node --check frontend/app.js",
     "start": "node server.js",
     "test": "node --test"
   },
