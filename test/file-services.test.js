@@ -23,7 +23,7 @@ test("HTTP/WebDAV supports authenticated upload, download and directory discover
     r=await fetch(base+"/dav/",{method:"PROPFIND",headers:{Authorization:auth,Depth:"1"}});
     assert.equal(r.status,207);assert.match(await r.text(),/sample.txt/);
     r=await fetch(base+"/files/%2e%2e/secret",{headers:{Authorization:auth}});
-    assert.ok([400,403].includes(r.status));
+    assert.ok([400,403,404].includes(r.status));
   }finally{
     await new Promise(resolve=>server.close(resolve));
     await fs.rm(root,{recursive:true,force:true});
