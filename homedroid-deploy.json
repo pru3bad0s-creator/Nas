@@ -1,0 +1,15 @@
+{
+  "name": "nas-video",
+  "runtime": "python",
+  "build": "python3 -m pip install -r backend/requirements.txt",
+  "start": "sh scripts/start.sh",
+  "port": 8787,
+  "healthcheck": "/healthz",
+  "persistent_paths": ["data/videos", "data/settings.json"],
+  "network": {
+    "scope": "lan",
+    "http_port": 8787,
+    "smb_port": 445,
+    "smb_host_service": "samba"
+  }
+}
