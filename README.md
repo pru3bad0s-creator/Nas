@@ -1,82 +1,96 @@
-# NAS Video Server
+# NAS Video — HomeDroid Deployments
 
-NAS local para centralizar videos, compartirlos por SMB con Windows y cámaras Xiaomi compatibles, y administrarlos desde una interfaz web.
+NAS de red local para centralizar videos y administrarlos desde Windows y cámaras Xiaomi compatibles con SMB.
 
-> **Estado:** primera versión funcional en desarrollo (V1). El servidor está pensado para ejecutarse en un PC/mini-PC Linux dentro de la LAN mediante Docker Compose. No es un servicio cloud ni requiere exponer SMB a Internet.
+**Versión:** 1.1.0  
+**Runtime:** Python 3.10+ / FastAPI  
+**Inicio:** proceso nativo, sin Docker ni Docker Compose.  
+**Panel + API:** un único servicio HTTP en el puerto configurado por Deployments (por defecto 8787).  
+**SMB:** Samba del host Linux en TCP 445.
 
-## Funciones incluidas
-- Compartición SMB para Windows y cámaras Xiaomi que admitan almacenamiento NAS mediante SMB.
-- Panel web con estado del servicio y capacidad del almacenamiento.
-- Listado, búsqueda, descarga, reproducción en navegador, movimiento y eliminación de videos.
-- Selección entre almacenamiento local y una ruta remota previamente montada en el host.
-- API REST y endpoint de salud.
-- Validaciones de rutas para impedir path traversal y pruebas automatizadas básicas.
+## Importante: cómo funciona el despliegue
 
-## Arquitectura
-- **Samba:** acceso SMB/CIFS en TCP 445 para dispositivos de la LAN.
-- **API:** FastAPI en TCP 8000; gestiona archivos bajo el directorio activo.
-- **Web:** interfaz servida por FastAPI en TCP 8080.
-- **Persistencia:** los videos permanecen en el volumen del host; SQLite/configuración no se usa para almacenar los videos.
+El panel y la API se ejecutan como una aplicación nativa desde el sistema HomeDroid Deployments. El servicio no se instala ni se inicia en el Xiaomi Mi Box S. Para que Windows y las cámaras Xiaomi puedan usar el recurso NAS, el Deployment debe ejecutarse en un host Linux conectado a la misma LAN y con acceso al almacenamiento persistente.
 
-## Requisitos
-- Linux x86_64 o ARM64 con Docker Engine y Docker Compose plugin.
-- Disco montado de forma estable.
-- LAN privada; reserva DHCP recomendada para el servidor.
-- Para cámaras Xiaomi: confirmar el modelo y firmware. La compatibilidad NAS no es universal. En varios modelos la cámara transfiere clips desde la microSD al NAS cuando corresponde; no implica necesariamente grabación continua directa.
+GitHub contiene el código y la configuración de despliegue; no aloja el almacenamiento ni ejecuta el servicio por sí solo.
 
-## Inicio rápido
-1. Copiar `.env.example` a `.env` y cambiar credenciales SMB.
-2. Crear carpetas persistentes:
-   ```bash
-   sudo mkdir -p ./data/videos ./data/remote
-   sudo chown -R 1000:1000 ./data
-   ```
-3. Ejecutar:
-   ```bash
-   docker compose up -d --build
-   docker compose ps
-   curl http://localhost:8000/health
-   ```
-4. Abrir `http://IP_DEL_SERVIDOR:8080`.
-5. En Windows, abrir `\\IP_DEL_SERVIDOR\Videos` e iniciar sesión con las credenciales SMB configuradas.
+## Configuración para Deployments
 
-## Cámara Xiaomi
-En Mi Home, configurar el almacenamiento NAS usando la IP del servidor, recurso compartido `Videos`, usuario y contraseña SMB. La cámara y NAS deben estar en la misma LAN. Insertar microSD cuando el modelo la requiera. Si la cámara no detecta el recurso, comprobar SMB, credenciales, permisos y compatibilidad del modelo/firmware.
+| Campo | Valor |
+|---|---|
+| Repositorio | pru3bad0s-creator/Nas |
+| Rama | main |
+| Runtime | Python 3 |
+| Build | `python3 -m pip install -r backend/requirements.txt` |
+| Start | `sh scripts/start.sh` |
+| Puerto HTTP | `8787` (acepta `PORT` asignado por la plataforma) |
+| Health check | `/healthz` |
+| Persistencia | `data/videos`, `data/settings.json` |
+| Variable recomendada | `NAS_DATA_DIR=/var/lib/nas-video` |
 
-## Almacenamiento remoto
-El modo remoto no crea una conexión SMB saliente por sí solo. Se debe montar primero el recurso remoto en el host Linux (por ejemplo, CIFS en `/mnt/nas-remote`) y mapearlo en el contenedor mediante `REMOTE_STORAGE_PATH`. Después se cambia el modo desde el panel o API. Cambiar de ubicación **no migra archivos**: evita que una selección accidental mueva o borre grandes volúmenes de datos sin validación.
+El archivo `homedroid-deploy.json` documenta estos parámetros. Si el gestor Deployments exige un formato de manifiesto propio, debe mapear estos mismos campos; no se presupone que GitHub active un Deployment automáticamente.
 
-Ejemplo de montaje host (adaptar credenciales y recurso; preferir un archivo credentials con permisos 600):
+## Requisito de red para SMB
+
+El proceso web/API no sustituye al servidor SMB. Samba debe ejecutarse en el host Linux que comparte la LAN. Una vez por host, un administrador debe ejecutar:
+
 ```bash
-sudo mount -t cifs //192.168.1.20/Videos /mnt/nas-remote -o credentials=/root/.smb-credentials,vers=3.0,uid=1000,gid=1000
+sudo sh scripts/install-samba-host.sh
 ```
+
+El script instala y habilita Samba, crea el usuario `nasuser`, configura SMB2/SMB3 y solicita una contraseña interactiva. No guarda la contraseña en GitHub. El servicio web y Samba deben apuntar al mismo directorio: `/var/lib/nas-video/videos`.
+
+Abrir TCP 445 solo en la LAN. No publicar SMB en Internet. En Windows usar `\\IP_DEL_HOST\Videos`. En Mi Home configurar almacenamiento NAS con IP del host, recurso `Videos` y credenciales Samba. La compatibilidad depende del modelo y firmware de la cámara.
+
+## Variables
+
+| Variable | Default | Uso |
+|---|---|---|
+| `PORT` | 8787 | Puerto HTTP asignado por Deployments |
+| `HOST` | 0.0.0.0 | Interfaz de escucha |
+| `NAS_DATA_DIR` | `./data` | Directorio persistente de la aplicación |
+| `LOCAL_STORAGE_PATH` | `$NAS_DATA_DIR/videos` | Videos locales |
+| `REMOTE_STORAGE_PATH` | `$NAS_DATA_DIR/remote` | Punto remoto previamente montado |
+| `ACTIVE_STORAGE` | Persistido/local | Selección inicial opcional |
+
+No se debe cambiar el directorio persistente después de cargar videos sin migrar los datos y actualizar el recurso Samba.
+
+## Funciones
+
+- Estado del servicio, espacio libre/usado y cantidad de videos.
+- Listado y búsqueda por nombre/ruta.
+- Reproducción en navegador y descarga.
+- Movimiento y renombrado dentro del almacenamiento activo.
+- Eliminación permanente con confirmación.
+- Selección de almacenamiento local o remoto montado.
+- Configuración de modo persistida tras reinicios.
+- API REST y OpenAPI en `/docs`.
+
+Cambiar de local a remoto no copia ni sincroniza videos. El modo remoto solo se habilita si el punto de montaje existe y está montado.
 
 ## API
-- `GET /health` — salud.
-- `GET /api/status` — capacidad y ubicación activa.
-- `GET /api/videos` — listado; acepta `q`.
-- `GET /api/videos/{path:path}/download` — descarga.
-- `DELETE /api/videos/{path:path}` — eliminación.
-- `POST /api/videos/move` — mover dentro del almacenamiento activo.
-- `GET /api/storage` y `PUT /api/storage` — consultar/cambiar `local|remote`.
 
-La documentación interactiva de FastAPI está en `/docs`.
+- `GET /healthz` y `GET /health`
+- `GET /api/status`
+- `GET /api/storage`
+- `PUT /api/storage` — body: `{"mode":"local"}` o `{"mode":"remote"}`
+- `GET /api/videos?q=texto`
+- `GET /api/videos/{ruta}/stream`
+- `GET /api/videos/{ruta}/download`
+- `POST /api/videos/move` — body: `{"source":"entrada.mp4","destination":"archivo/entrada.mp4"}`
+- `DELETE /api/videos/{ruta}`
+- `GET /docs`
 
-## Seguridad y límites
-- Cambiar las credenciales de ejemplo antes de iniciar.
-- No publicar TCP 445 ni el panel/API directamente en Internet. Para acceso remoto usar VPN (WireGuard/Tailscale) y controles adicionales.
-- El panel inicial no incorpora autenticación web; mantenerlo en una LAN confiable o detrás de un proxy autenticado.
-- La papelera y restauración no están incluidas aún: la eliminación es permanente.
-- El modo remoto requiere un montaje válido del host.
-- El servidor no convierte formatos ni sincroniza automáticamente entre ubicaciones.
-- Hacer backup independiente; RAID no es backup.
+## Límites y seguridad
+
+- Mantener el panel/API dentro de la LAN o detrás de autenticación de la plataforma.
+- No se incluye autenticación propia en esta versión; no exponer el puerto HTTP a Internet.
+- La eliminación es permanente; mantener backups independientes.
+- No hay sincronización automática entre local y remoto.
+- La reproducción depende de los códecs soportados por el navegador.
+- Xiaomi no garantiza compatibilidad NAS para todos los modelos; verificar modelo/firmware y si requiere microSD.
+- NAS- SMB local requiere que el proceso Samba del host tenga permisos sobre el mismo directorio persistente.
 
 ## Validación
-```bash
-docker compose config
-docker compose up -d --build
-curl -f http://localhost:8000/health
-python -m pytest
-```
 
-Ver [docs/TEST_PLAN.md](docs/TEST_PLAN.md) y [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+Ejecutar `npm run build` no es necesario; usar el comando Build indicado arriba. Pruebas: `python3 -m pytest`. Validación física pendiente: conexión Windows SMB, detección de cámara Xiaomi, escritura en disco y reinicio del host.
