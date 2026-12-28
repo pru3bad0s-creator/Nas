@@ -21,7 +21,7 @@ La selección de almacenamiento cambia la ubicación activa; **no copia ni sincr
 | Runtime | Node.js 20+ |
 | Build | `npm run build` |
 | Start | `npm start` |
-| Puerto | `8787` (o el asignado por la plataforma) |
+| Puerto | `3004` (configuración actual de Deployments; se respeta `PORT`) |
 | Health check | `/healthz` |
 | Persistencia | `/var/lib/nas-video` |
 | Variable | `NAS_DATA_DIR=/var/lib/nas-video` |
