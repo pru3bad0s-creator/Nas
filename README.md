@@ -62,6 +62,21 @@ Solo se listan como seleccionables los destinos cuyo directorio está realmente 
 | `NAS_USB_MOUNT_ROOTS` | Prefijos de detección de USB |
 | `NAS_CLOUD_MOUNTS` | JSON: IDs de proveedor a puntos de montaje rclone |
 
+## Administración de servicios desde el dashboard
+
+El dashboard incorpora **Administración de servicios** para activar/desactivar WebDAV, HTTPS y SFTP, definir credenciales y seleccionar los puertos TCP de HTTPS/SFTP. La configuración se guarda en `settings.json` dentro de `NAS_DATA_DIR` con permisos restrictivos (0600); las contraseñas no se devuelven al navegador y los campos vacíos conservan la contraseña almacenada.
+
+Antes de usar el módulo, define `NAS_ADMIN_TOKEN` como Secret en HomeDroid Deployments. El token protege tanto este módulo como la carga de configuración rclone. Sin token, la API de administración devuelve 503; un token incorrecto devuelve 401.
+
+- **HTTP/dashboard:** puerto principal gestionado por Deployments; no se puede abrir ni publicar un puerto externo desde la aplicación.
+- **WebDAV:** activa/desactiva y establece usuario/contraseña. Comparte el puerto HTTP mediante `/dav/`.
+- **HTTPS:** activa/desactiva, configura puerto y rutas a la clave/certificado PEM. Los archivos deben existir y estar montados en el contenedor.
+- **SFTP:** activa/desactiva, configura puerto, usuario, contraseña de al menos 12 caracteres y ruta a la clave privada de host persistente.
+
+Al guardar, el panel indica que es necesario **reiniciar/redeploy** para aplicar cambios de HTTPS/SFTP y puertos. Además, los puertos TCP 3443/2222 deben publicarse explícitamente en HomeDroid Deployments; el panel no puede modificar el firewall, proxy ni la publicación de puertos de la plataforma. WebDAV usa Basic Auth y debe exponerse solo en LAN confiable o bajo HTTPS.
+
+API administrativa: `GET /api/services/config` y `PUT /api/services/config`, ambos con `Authorization: Bearer <NAS_ADMIN_TOKEN>`. La respuesta GET omite las contraseñas.
+
 ## Funciones del panel/API
 
 - Estado de salud y capacidad del filesystem activo.
