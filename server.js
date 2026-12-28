@@ -15,7 +15,8 @@ const RCLONE_CONFIG_FILE=process.env.RCLONE_CONFIG_FILE||path.join(DATA_DIR,"rcl
 const VIDEO_EXT=new Set([".mp4",".m4v",".mov",".mkv",".avi",".webm",".ts",".3gp"]);
 const MIME={".mp4":"video/mp4",".m4v":"video/mp4",".mov":"video/quicktime",".mkv":"video/x-matroska",".avi":"video/x-msvideo",".webm":"video/webm",".ts":"video/mp2t",".3gp":"video/3gpp"};
 let activeMode=process.env.ACTIVE_STORAGE==="remote"?"remote":"local",activeTarget=process.env.REMOTE_STORAGE_TYPE||"local",activeTargetPath=REMOTE_DIR,server;
-const webdavHandler=createProtocolHandler(activeRoot);\n
+const webdavHandler=createProtocolHandler(activeRoot);
+
 function json(res,status,body){res.writeHead(status,{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store","X-Content-Type-Options":"nosniff"});res.end(JSON.stringify(body));}
 function safeRelative(value){if(typeof value!=="string"||!value.trim()||value.includes("\0")||value.includes("\\"))throw Error("Ruta inválida");const n=path.posix.normalize(value.replace(/^\/+/,""));if(n==="."||n===".."||n.startsWith("../"))throw Error("Ruta fuera del almacenamiento");return n;}
 function within(root,rel){const target=path.resolve(root,...rel.split("/"));if(target!==root&&!target.startsWith(root+path.sep))throw Error("Ruta fuera del almacenamiento");return target;}
