@@ -1,20 +1,21 @@
-# Plan de pruebas V1
+# Plan de pruebas NAS Video 1.1
 
-| ID | Prueba | Resultado esperado |
-|---|---|---|
-| NAS-001 | `docker compose config` | Configuración válida y variables requeridas resueltas |
-| NAS-002 | `GET /health` | HTTP 200 y status ok |
-| NAS-003 | Acceso Windows a `\\HOST\Videos` | Autenticación y lectura/escritura |
-| NAS-004 | Crear MP4 de prueba | Aparece en el panel y API |
-| NAS-005 | Descargar video | Archivo descargado íntegro |
-| NAS-006 | Reproducir MP4 | Navegador reproduce si el códec es compatible |
-| NAS-007 | Mover archivo a subcarpeta | Archivo aparece en destino |
-| NAS-008 | Eliminar archivo | Desaparece; eliminación permanente |
-| NAS-009 | Ruta con `../` | API rechaza con HTTP 400 |
-| NAS-010 | Activar remoto sin mount | API rechaza con HTTP 409 |
-| NAS-011 | Reiniciar contenedores | Videos persisten en volumen |
-| NAS-012 | Cámara Xiaomi compatible | Detecta recurso SMB y transfiere clips |
-| NAS-013 | Desconectar disco | Se detecta degradación; validar manualmente antes de reanudar |
-| NAS-014 | Disco lleno | Escrituras fallan sin corromper datos existentes |
+| ID | Prueba | Resultado esperado | Tipo |
+|---|---|---|---|
+| NAS-001 | Build de dependencias Python | Instalación sin errores | CI/Deployment |
+| NAS-002 | GET /healthz | HTTP 200 y status ok | API |
+| NAS-003 | GET /api/status | Capacidad y almacenamiento activo | API |
+| NAS-004 | Crear MP4 en directorio persistente | Aparece en listado | Host/API |
+| NAS-005 | Descargar video | Contenido íntegro | API |
+| NAS-006 | Reproducir MP4 | Navegador reproduce si el códec es compatible | Manual |
+| NAS-007 | Mover/renombrar video | Archivo aparece en destino | API |
+| NAS-008 | Eliminar video | Se elimina con confirmación; operación permanente | API |
+| NAS-009 | Ruta ../ o symlink fuera de raíz | API rechaza acceso | Seguridad |
+| NAS-010 | Seleccionar remoto sin montaje | HTTP 409 | API |
+| NAS-011 | Reiniciar Deployment | Videos y modo activo persisten | Plataforma |
+| NAS-012 | Windows SMB | Lectura y escritura en \\HOST\Videos | LAN físico |
+| NAS-013 | Cámara Xiaomi compatible | Detecta recurso y transfiere clips | LAN físico |
+| NAS-014 | Desconectar disco | Operación falla de forma controlada | Host físico |
+| NAS-015 | Disco lleno | Error controlado; archivos previos permanecen | Host físico |
 
-Las pruebas NAS-003, NAS-012, NAS-013 y NAS-014 requieren un entorno físico real; no se consideran aprobadas por existir código. Antes de usar datos importantes, ejecutar una prueba de escritura, lectura y restauración de backup.
+NAS-012 a NAS-015 requieren infraestructura física. No se consideran aprobadas por pasar pruebas unitarias.
