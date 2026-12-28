@@ -1,6 +1,10 @@
 "use strict";
 const fs=require("node:fs"),fsp=require("node:fs/promises"),path=require("node:path"),http=require("node:http"),https=require("node:https"),net=require("node:net"),crypto=require("node:crypto");
-const {Server:SshServer,sftp:{STATUS_CODE,OPEN_MODE}}=require("ssh2");
+const {Server:SshServer}=require("ssh2");
+// ssh2 exports the SSH Server class, but does not expose SFTP constants on
+// require("ssh2"). Keep the protocol constants local (SFTP v3 values).
+const STATUS_CODE=Object.freeze({OK:0,EOF:1,NO_SUCH_FILE:2,PERMISSION_DENIED:3,FAILURE:4});
+const OPEN_MODE=Object.freeze({READ:0x00000001,WRITE:0x00000002,APPEND:0x00000004,CREAT:0x00000008,TRUNC:0x00000010,EXCL:0x00000020});
 
 function safePath(root,input){let decoded;try{decoded=decodeURIComponent(input);}catch{throw Error("Invalid path");}if(decoded.includes("\0")||decoded.includes("\\")||decoded.split("/").includes(".."))throw Error("Path traversal rejected");const rel=decoded.replace(/^\/+/,"");const full=path.resolve(root,rel);if(full!==root&&!full.startsWith(root+path.sep))throw Error("Path traversal rejected");return full;}
 function basicAuth(req,user,password){const h=req.headers.authorization||"";if(!h.startsWith("Basic "))return false;let pair;try{pair=Buffer.from(h.slice(6),"base64").toString();}catch{return false;}const i=pair.indexOf(":");if(i<0)return false;const a=Buffer.from(pair.slice(0,i)),b=Buffer.from(user),c=Buffer.from(pair.slice(i+1)),d=Buffer.from(password);return a.length===b.length&&c.length===d.length&&crypto.timingSafeEqual(a,b)&&crypto.timingSafeEqual(c,d);}
