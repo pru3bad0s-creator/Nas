@@ -90,14 +90,8 @@ Endpoints de servicio: `GET /api/services` informa el estado de HTTP, WebDAV, HT
 
 ## Seguridad y límites
 
-- API sin autenticación propia: limitar a LAN confiable o proteger mediante proxy/autenticación de Deployments.
+- API de administración y videos sin autenticación propia: limitar a LAN confiable o proteger mediante proxy/autenticación de Deployments. HTTP/WebDAV de archivos exige credenciales.
 - No almacenar secretos cloud en GitHub ni en el frontend.
 - Un cambio de destino solo cambia la ubicación activa; no realiza migración, replicación ni backup.
-- GitHub Actions valida build y pruebas Node. No valida USB físico, OAuth, rclone, montaje real, SMB host ni cámara.
+- GitHub Actions valida build y pruebas Node. No valida USB físico, OAuth, rclone, TLS real, acceso SFTP desde clientes ni compatibilidad de cámaras.
 
-
-## SMB integrado con Windows y cámaras
-
-El panel administra credenciales Samba y permite guardar `rclone.conf` mediante un helper privilegiado instalado en el host. Las aplicaciones cliente (Windows y cámara Xiaomi compatible) no requieren instalar Samba ni software adicional: usan SMB integrado; Samba se ejecuta únicamente en el servidor/host que publica el NAS. El mismo campo `NAS_ADMIN_TOKEN` protege ambas operaciones. Configura NAS_ADMIN_TOKEN como secreto en Deployments y ejecuta `sudo bash scripts/install-samba-host.sh USUARIO_RUNTIME_NODE` en un host Debian/Ubuntu, reemplazando el argumento por el usuario Linux real del proceso Node.js con systemd, apt y permisos de administrador. El helper queda instalado como root y sudo solo permite ejecutar ese helper específico. La contraseña se entrega a smbpasswd y no se persiste en la aplicación. El recurso HOMEDROID_NAS apunta a la ubicación activa mediante un enlace simbólico administrado por el servicio.
-
-Si HomeDroid Deployments ejecuta la aplicación en un contenedor aislado sin acceso a systemd/sudo ni a la red del host, el SMB debe instalarse en el host de Deployments por separado; declarar TCP 445 en el manifiesto no crea el servidor SMB. No exponer el puerto 445 a Internet.
