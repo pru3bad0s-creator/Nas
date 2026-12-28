@@ -1,11 +1,12 @@
 {
   "name": "nas-video",
-  "version": "1.1.1",
+  "version": "2.0.0",
   "private": true,
-  "description": "NAS local para HomeDroid Deployments: panel, API y gestión de videos.",
+  "description": "NAS local para HomeDroid Deployments: panel y API en Node.js nativo.",
+  "engines": { "node": ">=20" },
   "scripts": {
-    "build": "sh scripts/build.sh",
-    "start": "sh scripts/start.sh",
-    "test": ".venv/bin/python -m pytest"
+    "build": "node --check server.js",
+    "start": "node server.js",
+    "test": "node --test"
   }
 }
