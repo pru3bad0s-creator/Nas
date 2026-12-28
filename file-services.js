@@ -40,18 +40,18 @@ function send(res, status, body="", headers={}) {
   res.writeHead(status, {"X-Content-Type-Options":"nosniff","Cache-Control":"no-store",...headers});
   res.end(body);
 }
-function href(rel, directory) {
+function href(rel, directory, prefix="/files/") {
   const encoded = rel.split("/").filter(Boolean).map(encodeURIComponent).join("/");
-  return "/files/" + encoded + (directory && encoded ? "/" : "");
+  return prefix + encoded + (directory && encoded ? "/" : "");
 }
-function xmlEntry(rel, stat, directory) {
+function xmlEntry(rel, stat, directory, prefix) {
   const name = path.posix.basename(rel) || "/";
   const type = directory ? "<d:collection/>" : "";
-  return "<d:response><d:href>" + escapeXml(href(rel, directory)) + "</d:href><d:propstat><d:prop><d:displayname>" + escapeXml(name) + "</d:displayname><d:resourcetype>" + type + "</d:resourcetype><d:getcontentlength>" + (directory ? 0 : stat.size) + "</d:getcontentlength><d:getlastmodified>" + stat.mtime.toUTCString() + "</d:getlastmodified><d:getetag>\"" + stat.size + "-" + Math.floor(stat.mtimeMs) + "\"</d:getetag></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>";
+  return "<d:response><d:href>" + escapeXml(href(rel, directory, prefix)) + "</d:href><d:propstat><d:prop><d:displayname>" + escapeXml(name) + "</d:displayname><d:resourcetype>" + type + "</d:resourcetype><d:getcontentlength>" + (directory ? 0 : stat.size) + "</d:getcontentlength><d:getlastmodified>" + stat.mtime.toUTCString() + "</d:getlastmodified><d:getetag>\"" + stat.size + "-" + Math.floor(stat.mtimeMs) + "\"</d:getetag></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>";
 }
 async function handleFileRequest(req, res, getRoot) {
   const url = new URL(req.url, "http://localhost");
-  if (!url.pathname.startsWith("/files") && !url.pathname.startsWith("/dav")) return false;
+  if (!/^\/(?:files|dav)(?:\/|$)/.test(url.pathname)) return false;
   if (!["GET","HEAD","PUT","DELETE","MKCOL","PROPFIND","OPTIONS","MOVE","COPY"].includes(req.method)) {
     send(res, 405, "Method Not Allowed", {Allow:"GET, HEAD, PUT, DELETE, MKCOL, PROPFIND, OPTIONS, MOVE, COPY"}); return true;
   }
@@ -73,13 +73,14 @@ async function handleFileRequest(req, res, getRoot) {
     if (req.method === "PROPFIND") {
       const depth = req.headers.depth === "0" ? 0 : 1;
       const st = await fsp.stat(target.full);
-      const entries = [xmlEntry(target.rel, st, st.isDirectory())];
+      const prefix = url.pathname.startsWith("/dav") ? "/dav/" : "/files/";
+      const entries = [xmlEntry(target.rel, st, st.isDirectory(), prefix)];
       if (st.isDirectory() && depth > 0) {
         for (const ent of await fsp.readdir(target.full, {withFileTypes:true})) {
           if (ent.isSymbolicLink()) continue;
           const childRel = path.posix.join(target.rel, ent.name);
           const childStat = await fsp.stat(path.join(target.full, ent.name));
-          entries.push(xmlEntry(childRel, childStat, childStat.isDirectory()));
+          entries.push(xmlEntry(childRel, childStat, childStat.isDirectory(), prefix));
         }
       }
       send(res,207,'<?xml version="1.0" encoding="utf-8"?><d:multistatus xmlns:d="DAV:">'+entries.join("")+"</d:multistatus>",{"Content-Type":"application/xml; charset=utf-8","DAV":"1"}); return true;
@@ -117,7 +118,7 @@ async function handleFileRequest(req, res, getRoot) {
     const st = await fsp.stat(target.full);
     if (st.isDirectory()) {
       const names = (await fsp.readdir(target.full,{withFileTypes:true})).filter(e=>!e.isSymbolicLink());
-      const body = "<!doctype html><meta charset=utf-8><title>NAS Files</title><h1>NAS Files</h1><ul>" + names.map(e=>"<li><a href=\""+href(path.posix.join(target.rel,e.name),e.isDirectory())+"\">"+escapeXml(e.name)+(e.isDirectory()?"/":"")+"</a></li>").join("") + "</ul>";
+      const body = "<!doctype html><meta charset=utf-8><title>NAS Files</title><h1>NAS Files</h1><ul>" + names.map(e=>"<li><a href=\""+href(path.posix.join(target.rel,e.name),e.isDirectory(),url.pathname.startsWith("/dav")?"/dav/":"/files/")+"\">"+escapeXml(e.name)+(e.isDirectory()?"/":"")+"</a></li>").join("") + "</ul>";
       send(res,200,req.method==="HEAD"?"":body,{"Content-Type":"text/html; charset=utf-8"}); return true;
     }
     if (req.method === "HEAD") { send(res,200,"",{"Content-Length":st.size,"Last-Modified":st.mtime.toUTCString()}); return true; }
