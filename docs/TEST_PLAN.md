@@ -2,7 +2,7 @@
 
 | ID | Prueba | Resultado esperado | Tipo |
 |---|---|---|---|
-| NAS-001 | Build de dependencias Python | Instalación sin errores | CI/Deployment |
+| NAS-001 | `npm run build` Node.js 20 | Sin errores de sintaxis | CI |
 | NAS-002 | GET /healthz | HTTP 200 y status ok | API |
 | NAS-003 | GET /api/status | Capacidad y almacenamiento activo | API |
 | NAS-004 | Crear MP4 en directorio persistente | Aparece en listado | Host/API |
@@ -19,3 +19,4 @@
 | NAS-015 | Disco lleno | Error controlado; archivos previos permanecen | Host físico |
 
 NAS-012 a NAS-015 requieren infraestructura física. No se consideran aprobadas por pasar pruebas unitarias.
+\n| NAS-016 | Primer inicio sin configuración | Selecciona local persistente por defecto | API/CI |\n| NAS-017 | Credenciales rclone sin token admin | HTTP 503/401; no se guarda el archivo | API/CI |\n| NAS-018 | Carga rclone.conf con token válido | Helper valida remotos y guarda archivo con modo 0600 | Host físico |\n| NAS-019 | Selección USB local | Solo permite unidad montada; conserva datos locales separados | Host físico |\n| NAS-020 | Google Drive montado por rclone | Aparece como remoto seleccionable y permite lectura/escritura | Host físico |\n
