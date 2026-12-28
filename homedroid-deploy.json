@@ -1,11 +1,15 @@
 {
   "name": "nas-video",
-  "runtime": "python",
-  "build": "python3 -m pip install -r backend/requirements.txt",
-  "start": "sh scripts/start.sh",
+  "version": "2.0.0",
+  "runtime": "node",
+  "node_version": "20",
+  "build": "npm run build",
+  "start": "npm start",
   "port": 8787,
   "healthcheck": "/healthz",
   "environment": {
+    "HOST": "0.0.0.0",
+    "PORT": "8787",
     "NAS_DATA_DIR": "/var/lib/nas-video"
   },
   "persistent_paths": ["/var/lib/nas-video"],
