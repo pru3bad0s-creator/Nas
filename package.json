@@ -7,8 +7,5 @@
     "build": "python3 -m pip install -r backend/requirements.txt",
     "start": "sh scripts/start.sh",
     "test": "python3 -m pytest"
-  },
-  "engines": {
-    "node": ">=18"
   }
 }
