@@ -15,7 +15,7 @@
   "persistent_paths": ["/var/lib/nas-video"],
   "network": {
     "scope": "lan",
-    "http_port": 8787,
+    "http_port": 3004,
     "smb_port": 445,
     "smb_host_service": "samba"
   }
