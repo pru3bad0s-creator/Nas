@@ -115,7 +115,7 @@ Configura las variables siguientes en el servicio. Los valores de contraseñas s
 | `SFTP_PORT` | `2222` | Puerto SSH/SFTP |
 | `NAS_SFTP_USER` | `nassftp` | Usuario SFTP |
 | `NAS_SFTP_PASSWORD` | Secret de 12+ caracteres | Contraseña SFTP |
-| `SFTP_HOST_KEY` | `/var/lib/nas-video/ssh/host_ed25519` | Clave privada de host SSH persistente |
+| `SFTP_HOST_KEY` | `/var/lib/nas-video/ssh/host_ed25519` | Clave privada de host SSH persistente |\n| `SNMP_ENABLED` | `true` | Activa SNMPv2c |\n| `SNMP_HOST` | `0.0.0.0` | Interfaz UDP |\n| `SNMP_PORT` | `1161` | Puerto UDP |\n| `SNMP_COMMUNITY` | Secret de 16+ caracteres | Community SNMPv2c |\n| `SNMP_SYSNAME` | `nas-video` | Nombre del equipo |
 
 Genera una clave de host en un entorno confiable y almacénala en el volumen persistente (no la regeneres en cada reinicio). Ejemplo de generación en Linux: `ssh-keygen -t ed25519 -N "" -f host_ed25519`. Monta el archivo en el contenedor/servicio y define `SFTP_HOST_KEY` con esa ruta. Si el entorno no permite persistencia de claves o puertos TCP adicionales, no habilites SFTP allí.
 
@@ -124,7 +124,7 @@ Genera una clave de host en un entorno confiable y almacénala en el volumen per
 1. Source Git: `pru3bad0s-creator/Nas`, branch `main`.
 2. Runtime Node.js 20+, Build `npm run build`, Start `npm start`.
 3. Publica HTTP TCP 3004 para el dashboard y API.
-4. Si la plataforma permite puertos adicionales, publica TCP 3443 para HTTPS y TCP 2222 para SFTP. No son rutas HTTP ni se deben mapear detrás de un proxy HTTP genérico.
+4. Si la plataforma permite puertos adicionales, publica TCP 3443 para HTTPS, TCP 2222 para SFTP y UDP 1161 para SNMP. No son rutas HTTP ni se deben mapear detrás de un proxy HTTP genérico.
 5. Asigna un volumen persistente a `/var/lib/nas-video`; monta los archivos PEM y la clave SSH en rutas de solo lectura (excepto la clave persistente).
 6. Añade las variables anteriores y los Secrets. Reinicia/redeploy para aplicar cambios.
 7. Verifica `GET /healthz` y `GET /api/services/status`. El dashboard muestra si HTTPS, WebDAV y SFTP están habilitados por configuración.
@@ -142,3 +142,8 @@ Genera una clave de host en un entorno confiable y almacénala en el volumen per
 - El almacenamiento SFTP/WebDAV es el filesystem activo seleccionado en el panel.
 - El workflow de GitHub Actions instala dependencias y ejecuta build/tests en cada push; la ejecución del último commit debe confirmarse en la pestaña Actions. CI no prueba puertos, TLS, SFTP ni WebDAV en la instancia real de Deployments.
 - SMB/Samba queda fuera de esta arquitectura; Windows puede usar WebDAV o SFTP mediante clientes compatibles. La cámara Xiaomi solo podrá usar WebDAV/SFTP si su modelo/firmware los admite; si exige SMB, no será compatible con este servicio sin un servidor SMB externo.
+
+
+## SNMPv2c nativo (solo lectura)
+
+Se incorpora un agente SNMPv2c UDP en Node.js, sin snmpd ni dependencias externas. Actívalo desde el dashboard y configura puerto UDP, community (mínimo 16 caracteres) y sysName. Solo responde GET; no admite SET, traps ni SNMPv3. Puerto predeterminado UDP 1161 (no requiere bind privilegiado); publica UDP 1161 en Deployments, no TCP. OID: sysDescr .1.3.6.1.2.1.1.1.0; sysName .1.3.6.1.2.1.1.5.0; videos .1.3.6.1.4.1.55555.1.1.0; espacio libre .1.3.6.1.4.1.55555.1.2.0; modo .1.3.6.1.4.1.55555.1.3.0. SNMPv2c no cifra community; restringe el acceso a la LAN o red de gestión.
