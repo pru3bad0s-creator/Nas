@@ -1,8 +1,10 @@
 "use strict";
 const fs=require("node:fs"),fsp=require("node:fs/promises"),path=require("node:path"),http=require("node:http"),https=require("node:https"),net=require("node:net"),crypto=require("node:crypto");
-const {Server:SshServer}=require("ssh2");
-// ssh2 exports the SSH Server class, but does not expose SFTP constants on
-// require("ssh2"). Keep the protocol constants local (SFTP v3 values).
+const ssh2=require("ssh2");
+const SshServer=ssh2.Server;
+if(typeof SshServer!=="function")throw new Error("La dependencia ssh2 no expone Server; ejecuta npm ci/npm install y verifica la versión instalada.");
+// ssh2 no exporta STATUS_CODE ni OPEN_MODE desde el objeto raíz.
+// Se definen localmente según SFTP v3 para evitar el TypeError de destructuring.
 const STATUS_CODE=Object.freeze({OK:0,EOF:1,NO_SUCH_FILE:2,PERMISSION_DENIED:3,FAILURE:4});
 const OPEN_MODE=Object.freeze({READ:0x00000001,WRITE:0x00000002,APPEND:0x00000004,CREAT:0x00000008,TRUNC:0x00000010,EXCL:0x00000020});
 
