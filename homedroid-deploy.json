@@ -1,6 +1,6 @@
 {
   "name": "nas-video",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "runtime": "node",
   "node_version": "20",
   "build": "npm run build",
@@ -14,7 +14,10 @@
     "HTTPS_PORT": "3443",
     "SFTP_ENABLED": "false",
     "SFTP_HOST": "0.0.0.0",
-    "SFTP_PORT": "2222"
+    "SFTP_PORT": "2222",
+    "SNMP_ENABLED": "false",
+    "SNMP_HOST": "0.0.0.0",
+    "SNMP_PORT": "1161"
   },
   "persistent_paths": [
     "/var/lib/nas-video"
@@ -39,6 +42,12 @@
         "protocol": "tcp",
         "port": 2222,
         "required": false
+      },
+      {
+        "name": "snmp",
+        "protocol": "udp",
+        "port": 1161,
+        "required": false
       }
     ]
   },
@@ -48,7 +57,10 @@
     "cloud_mounts_variable": "NAS_CLOUD_MOUNTS"
   },
   "secrets": [
-    "NAS_ADMIN_TOKEN"
+    "NAS_ADMIN_TOKEN",
+    "NAS_WEBDAV_PASSWORD",
+    "NAS_SFTP_PASSWORD",
+    "SNMP_COMMUNITY"
   ],
   "services": {
     "webdav": {
@@ -70,6 +82,16 @@
         "NAS_SFTP_USER",
         "NAS_SFTP_PASSWORD",
         "SFTP_HOST_KEY"
+      ]
+    },
+    "snmp": {
+      "protocol": "SNMPv2c",
+      "transport": "udp",
+      "port": 1161,
+      "access": "read-only",
+      "requires": [
+        "SNMP_ENABLED",
+        "SNMP_COMMUNITY"
       ]
     }
   }
