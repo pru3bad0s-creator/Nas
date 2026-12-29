@@ -147,3 +147,8 @@ Genera una clave de host en un entorno confiable y almacénala en el volumen per
 ## SNMPv2c nativo (solo lectura)
 
 Se incorpora un agente SNMPv2c UDP en Node.js, sin snmpd ni dependencias externas. Actívalo desde el dashboard y configura puerto UDP, community (mínimo 16 caracteres) y sysName. Solo responde GET; no admite SET, traps ni SNMPv3. Puerto predeterminado UDP 1161 (no requiere bind privilegiado); publica UDP 1161 en Deployments, no TCP. OID: sysDescr .1.3.6.1.2.1.1.1.0; sysName .1.3.6.1.2.1.1.5.0; videos .1.3.6.1.4.1.55555.1.1.0; espacio libre .1.3.6.1.4.1.55555.1.2.0; modo .1.3.6.1.4.1.55555.1.3.0. SNMPv2c no cifra community; restringe el acceso a la LAN o red de gestión.
+
+
+## Solución de arranque SFTP y despliegues antiguos
+
+La versión 2.3.1 corrige la importación de `ssh2`: se utiliza `require('ssh2').Server` y los códigos SFTP v3 se definen localmente. No se debe desestructurar `sftp.STATUS_CODE` desde `require('ssh2')`, porque esa propiedad no existe en la exportación raíz de ssh2. Si los logs de Deployments aún muestran `nas-video@2.2.0` o la línea antigua `sftp:{STATUS_CODE,OPEN_MODE}`, la instancia está ejecutando un checkout/build anterior. Fuerza un redeploy desde la rama `main`, limpia la caché de build si existe y verifica en el log de arranque que aparezca `nas-video@2.3.1`. El runtime Node.js 26.15.1 no requiere cambiarse por este error. La clave de host SFTP debe existir, y las variables SFTP deben estar configuradas para que el listener se inicie.
